@@ -10,5 +10,5 @@ defineComponent('perspective', perspectiveGrid);
 export { components, ComponentNode, createComponent, defineComponent } from './registry.js';
 export { CardClient, cardExpression } from './card.js';
 export { describeClause } from './filters.js';
-export { PerspectiveClient, perspectiveAssets } from './perspective.js';
+export { clickedValues, PerspectiveClient, perspectiveAssets } from './perspective.js';
 export { injectStyles, injectStylesheet } from './styles.js';

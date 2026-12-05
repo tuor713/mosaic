@@ -4,7 +4,7 @@ import { clauseInterval, clausePoints, Coordinator, Selection } from '@uwdata/mo
 import { parseSpec } from '@uwdata/mosaic-spec';
 import { createAPIContext } from '@uwdata/vgplot';
 import {
-  CardClient, cardExpression, components, ContribConnector, createComponent,
+  CardClient, cardExpression, clickedValues, components, ContribConnector, createComponent,
   DashboardContext, defineComponent
 } from '../src/index.js';
 
@@ -83,5 +83,20 @@ describe('filters', () => {
     el.querySelector('.mosaic-filter button').click();
     await tick();
     expect(el.textContent).toBe('FiltersNone');
+  });
+});
+
+describe('perspective clicks', () => {
+  const chartClick = { row: { temp_max: 5.5 }, config: { filter: [['weather', '==', 'snow'], ['year', '>', 2012]] } };
+  const rowClick = { row: { date: 1, weather: 'sun', temp_max: 30 }, config: { filter: [] } };
+
+  it('uses group filters for grouped views', () => {
+    expect(clickedValues(chartClick, true)).toEqual([['weather', 'snow']]);
+    expect(clickedValues(chartClick, true, 'temp_max')).toEqual([]);
+  });
+
+  it('uses row values for flat views', () => {
+    expect(clickedValues(rowClick, false)).toEqual([['date', 1], ['weather', 'sun'], ['temp_max', 30]]);
+    expect(clickedValues(rowClick, false, ['weather'])).toEqual([['weather', 'sun']]);
   });
 });

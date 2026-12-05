@@ -216,9 +216,37 @@ height: 300px
 viewer: { sort: [[delay, desc]], columns: [delay, distance] }   # Perspective viewer config
 ```
 
-A Perspective 5.11 datagrid on the dashboard's DuckDB-WASM tables, through
+A Perspective 5.11 viewer on the dashboard's DuckDB-WASM tables, through
 Perspective's DuckDB virtual server; it requires the DuckDB-WASM connector.
-Users' grid settings (sort, columns, ...) persist across filter changes.
+Users' settings (sort, columns, plugin, theme, ...) persist across filter
+changes.
+
+`viewer` takes any Perspective viewer config, including:
+
+- `plugin`: `Datagrid` (default) or a chart from
+  `@perspective-dev/viewer-charts`: `X Bar`, `Y Bar`, `Y Line`, `Y Scatter`,
+  `Y Area`, `Scatter`, `Line`, `Density`, `Treemap`, `Sunburst`, `Heatmap`,
+  `Candlestick`, `OHLC`, `Map Scatter`, `Map Line`, `Map Density`.
+- `theme`: `Pro` (default, follows the page's light/dark preference),
+  `Pro Light`, `Pro Dark`, `Blueprint`, `Botanical`, `Dracula`, `Eggplant`,
+  `Gruvbox Light`, `Gruvbox Dark`, `Ledger`, `Monokai`, `Nord`, `Phosphor`,
+  `Solarized`, `Solarized Dark`, `Vaporwave`, `Velvet`.
+- `group_by`, `split_by`, `columns`, `aggregates`, `sort`, `filter`, ...
+
+```yaml
+{ perspective: weather, as: $pick, height: 300px,
+  viewer: { plugin: Y Bar, group_by: [weather], columns: [temp_max], aggregates: { temp_max: avg }, theme: Pro Dark } }
+```
+
+With `as`, selecting a grid row, or a chart mark (which pins its tooltip),
+sets the selection; deselecting clears it. Grouped grids and charts select by
+their group values (`group_by`/`split_by`), flat grids by the row's values;
+`selectBy` restricts either to the listed fields.
+
+Charts are unavailable on `file://` pages: they render in a module worker
+started from a blob URL, which Chrome refuses there, so the chart plugins are
+not loaded and the plugin menu offers only the datagrid. Serve the page over
+HTTP to use charts.
 
 Perspective's DuckDB server caches tables by name and only works on base
 tables (it orders by `rowid`, which views lack), so each filter change writes
@@ -226,7 +254,8 @@ the filtered rows to a new table (`__mosaic_perspective_<id>_<n>`) that the
 grid switches to; the previous one is dropped. Unfiltered grids read the
 source table directly. Expect a copy of the filtered rows per change.
 
-Perspective's WebAssembly and theme CSS load from jsDelivr; override
+Perspective's WebAssembly and theme CSS load from jsDelivr (the stylesheet
+with CORS, since the viewer reads its rules to discover the themes); override
 `MosaicContrib.perspectiveAssets` before the first grid is created to serve
 them elsewhere.
 

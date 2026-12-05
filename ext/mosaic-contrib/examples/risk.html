@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>mosaic-contrib (dev)</title>
+
+</head>
+<body>
+  <h1>mosaic-contrib (dev)</h1>
+  <p>Data comes from the mock Arrow API: <code>uv run --no-project --with duckdb --with pyarrow examples/mock-arrow-api.py</code></p>
+  <div id="dashboard"></div>
+  <script type="text/yaml" id="spec">
+meta:
+  title: mosaic-contrib example
+config:
+  sources:
+    trino: { type: arrow-api, url: "http://localhost:8888/trino", catalog: memory, schema: default }
+data:
+  account: { type: trino, query: 'SELECT * FROM memory.default.account' }
+vconcat:
+- perspective: account
+  width: 100%
+  height: 300px
+  </script>
+  <script type="module">
+    import * as MosaicContrib from '../src/index.js';
+    const { mount } = MosaicContrib;
+    const spec = document.getElementById('spec').textContent;
+    const credentials = () => ({ user: 'admin', password: '' });
+    const t0 = performance.now();
+    const result = await mount(document.getElementById('dashboard'), spec, { credentials });
+    result.loaded.then(() => console.log(`data loaded in ${Math.round(performance.now() - t0)} ms`));
+    window.dashboard = result;
+  </script>
+</body>
+</html>
