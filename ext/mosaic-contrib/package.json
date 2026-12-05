@@ -15,6 +15,7 @@
     "@perspective-dev/client": "5.11.0",
     "@perspective-dev/server": "5.11.0",
     "@perspective-dev/viewer": "5.11.0",
+    "@perspective-dev/viewer-charts": "5.11.0",
     "@perspective-dev/viewer-datagrid": "5.11.0",
     "@uwdata/mosaic-core": "link:../../packages/mosaic/core",
     "@uwdata/mosaic-spec": "link:../../packages/vgplot/spec",

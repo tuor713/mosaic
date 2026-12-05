@@ -16,6 +16,16 @@ export const perspectiveAssets = {
 };
 
 let modules;
+
+// The chart plugins render in a module worker started from a blob URL, which
+// Chrome refuses on file:// pages (opaque origin), leaving charts blank.
+function loadCharts() {
+  if (globalThis.location?.protocol === 'file:') {
+    console.info('Perspective charts are unavailable on file:// pages; serve the page over HTTP to use them.');
+    return null;
+  }
+  return import('@perspective-dev/viewer-charts');
+}
 const clients = new WeakMap;
 
 // imported on first use: the packages define custom elements on import and
@@ -26,7 +36,8 @@ function loadPerspective() {
       import('@perspective-dev/client'),
       import('@perspective-dev/client/virtual_servers/duckdb'),
       import('@perspective-dev/viewer'),
-      import('@perspective-dev/viewer-datagrid')
+      import('@perspective-dev/viewer-datagrid'),
+      loadCharts()
     ]);
     injectStylesheet(perspectiveAssets.themes);
     await viewer.init({
@@ -139,41 +150,63 @@ export class PerspectiveClient extends MosaicClient {
   }
 
   /**
-   * Update a selection when the user selects a row. Perspective emits
-   * `perspective-select` (null detail on deselect) followed by
-   * `perspective-click` with the row's values.
+   * Update a selection when the user selects a grid row or a chart mark.
+   * The datagrid emits `perspective-select` (null detail on deselect)
+   * followed by `perspective-click`; charts emit `perspective-global-filter`
+   * when a mark is selected (its tooltip pinned) or deselected.
    */
   selectRows(selection, selectBy) {
     const viewer = this.viewer;
-    let selected = false;
+    let gridSelected = false;
     this.config = {
       ...this.config,
       plugin_config: { edit_mode: 'SELECT_ROW', ...this.config.plugin_config }
     };
-    viewer.addEventListener('perspective-select', event => {
-      selected = event.detail != null;
-      if (!selected) {
-        selection.update(clausePoints(this.selectFields(selectBy, null), null, { source: this }));
+    const update = async (entries) => {
+      if (!entries?.length) {
+        selection.update(clausePoints(this.selectedFields ?? [], null, { source: this }));
+        return;
       }
+      const types = await (await viewer.getTable()).schema();
+      this.selectedFields = entries.map(([field]) => field);
+      const values = entries.map(([field, value]) => toValue(value, types[field]));
+      selection.update(clausePoints(this.selectedFields, [values], { source: this }));
+    };
+    viewer.addEventListener('perspective-select', event => {
+      gridSelected = event.detail != null;
+      if (!gridSelected) update(null);
     });
     viewer.addEventListener('perspective-click', async event => {
-      const { row } = event.detail ?? {};
-      if (!selected || !row) return;
-      const fields = this.lastFields = this.selectFields(selectBy, row);
-      const types = await (await viewer.getTable()).schema();
-      const values = fields.map(f => toValue(row[f], types[f]));
-      selection.update(clausePoints(fields, [values], { source: this }));
+      if (!gridSelected) return;
+      const { group_by = [] } = await viewer.save();
+      update(clickedValues(event.detail, group_by.length > 0, selectBy));
+    });
+    viewer.addEventListener('perspective-global-filter', event => {
+      const { selected, insertConfigs = [] } = event.detail ?? {};
+      const filter = insertConfigs.flatMap(config => config.filter ?? []);
+      update(selected ? clickedValues({ config: { filter } }, true, selectBy) : null);
     });
   }
 
   reset() {
     this.viewer.setSelection?.(null);
+    this.viewer.getPlugin?.()?.deselect?.();
   }
+}
 
-  selectFields(selectBy, row) {
-    if (selectBy) return [selectBy].flat();
-    return row ? Object.keys(row) : this.lastFields ?? [];
-  }
+/**
+ * The [field, value] pairs identifying a clicked row or chart mark.
+ * @param {{ row?: Record<string, unknown>, config?: { filter?: any[] } }} detail
+ * @param {boolean} grouped Whether the view groups rows, in which case `row`
+ *  holds aggregates and the group values are in `config.filter`.
+ * @param {string | string[]} [selectBy] Restrict to these fields.
+ */
+export function clickedValues({ row = {}, config } = {}, grouped, selectBy) {
+  const values = new Map(grouped
+    ? (config?.filter ?? []).filter(([, op]) => op === '==').map(([field, , value]) => [field, value])
+    : Object.entries(row));
+  const fields = selectBy ? [selectBy].flat() : [...values.keys()];
+  return fields.filter(field => values.has(field)).map(field => [field, values.get(field)]);
 }
 
 function toValue(value, type) {

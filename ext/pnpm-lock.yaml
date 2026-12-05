@@ -19,6 +19,9 @@ importers:
       '@perspective-dev/viewer':
         specifier: 5.11.0
         version: 5.11.0
+      '@perspective-dev/viewer-charts':
+        specifier: 5.11.0
+        version: 5.11.0
       '@perspective-dev/viewer-datagrid':
         specifier: 5.11.0
         version: 5.11.0
@@ -86,6 +89,9 @@ packages:
 
   '@perspective-dev/server@5.11.0':
     resolution: {integrity: sha512-OQXCPxIoCd668HSw6SRdbfZ8RygPAxlno4YE4fP8YqL++LOjMEA8bSyQryzh+VrO1JYWIb3N5bGfsRxjzZ3mEg==}
+
+  '@perspective-dev/viewer-charts@5.11.0':
+    resolution: {integrity: sha512-M1NH1h1LU69mcQX+fsM7Zy012UrW0HJgfMnhR34VvS9H0KMUZ655Or5g9hIBKY7uhY7rUABEclckZK8933MF2g==}
 
   '@perspective-dev/viewer-datagrid@5.11.0':
     resolution: {integrity: sha512-QlTTR2s0Ri9xAuR1vOz7n4IvuPZ9vp3mPZtV2DPEMmea/P2Noc9QNGmdjUHixhWMKuGBvxy+iqhaSKvKhxj3MA==}
@@ -643,6 +649,8 @@ snapshots:
       - utf-8-validate
 
   '@perspective-dev/server@5.11.0': {}
+
+  '@perspective-dev/viewer-charts@5.11.0': {}
 
   '@perspective-dev/viewer-datagrid@5.11.0':
     dependencies:

@@ -21,6 +21,9 @@ export function injectStylesheet(href) {
   if (document.querySelector(`link[rel="stylesheet"][href="${href}"]`)) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
+  // without CORS, scripts can't read a cross-origin sheet's rules, which
+  // Perspective needs to discover the available themes
+  link.crossOrigin = 'anonymous';
   link.href = href;
   document.head.prepend(link);
 }
