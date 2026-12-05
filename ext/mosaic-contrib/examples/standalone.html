@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>mosaic-contrib (standalone)</title>
+  <script src="../dist/mosaic-contrib.iife.js"></script>
+</head>
+<body>
+  <h1>mosaic-contrib (standalone)</h1>
+  <p>Data comes from the mock Arrow API: <code>uv run --no-project --with duckdb --with pyarrow examples/mock-arrow-api.py</code></p>
+  <div id="dashboard"></div>
+  <script type="text/yaml" id="spec">
+meta:
+  title: mosaic-contrib example
+config:
+  sources:
+    trino: { type: arrow-api, url: "http://localhost:8888/trino", catalog: hive, schema: default }
+data:
+  wide_flights: { type: table, dependsOn: flights, query: "SELECT * FROM flights WHERE distance > 1000" }
+  flights: { type: trino, query: "SELECT delay, distance, time FROM 'flights-200k.parquet'" }
+  weather: { type: trino, query: "SELECT * FROM 'seattle-weather.parquet'" }
+  labels:
+    - { weather: sun, label: Sunny }
+    - { weather: rain, label: Rainy }
+params:
+  brush: { select: crossfilter }
+vconcat:
+- hconcat:
+  - plot:
+    - mark: rectY
+      data: { from: flights, filterBy: $brush }
+      x: { bin: delay }
+      y: { count: }
+      fill: steelblue
+    - select: intervalX
+      as: $brush
+    width: 400
+    height: 180
+  - plot:
+    - mark: rectY
+      data: { from: flights, filterBy: $brush }
+      x: { bin: distance }
+      y: { count: }
+      fill: steelblue
+    - select: intervalX
+      as: $brush
+    width: 400
+    height: 180
+- hconcat:
+  - plot:
+    - mark: rectY
+      data: { from: wide_flights }
+      x: { bin: time }
+      y: { count: }
+      fill: darkorange
+    width: 400
+    height: 180
+  - plot:
+    - mark: barX
+      data: { from: weather }
+      x: { count: }
+      y: weather
+      fill: weather
+    width: 400
+    height: 180
+  </script>
+  <script>
+    (async () => {
+    const { mount } = MosaicContrib;
+    const spec = document.getElementById('spec').textContent;
+    const credentials = () => ({ user: 'demo', password: '' });
+    const t0 = performance.now();
+    const result = await mount(document.getElementById('dashboard'), spec, { credentials });
+    result.loaded.then(() => console.log(`data loaded in ${Math.round(performance.now() - t0)} ms`));
+    window.dashboard = result;
+    })();
+  </script>
+</body>
+</html>

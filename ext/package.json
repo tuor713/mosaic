@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "name": "mosaic-ext",
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r run build",
+    "test": "pnpm -r run test"
+  }
+}
