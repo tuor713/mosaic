@@ -28,6 +28,12 @@ pnpm test
 pnpm dev                          # serves examples/index.html from source
 ```
 
+`examples/index.html` runs from source; the other examples load the built
+bundle, so run `pnpm build` first. They can be opened from `file://`, through
+`pnpm dev` (which serves `dist/` unmodified), or from any static server. All
+examples expect the Arrow API on `http://localhost:8888/trino`, e.g.
+`uv run --no-project --with duckdb --with pyarrow examples/mock-arrow-api.py`.
+
 Bundles are built from the upstream TypeScript sources directly (the
 `@uwdata/source` export condition), so upstream packages need not be built
 first. DuckDB-WASM is loaded from jsDelivr at runtime.
