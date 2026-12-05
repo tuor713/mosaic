@@ -3,6 +3,7 @@ import { Coordinator } from '@uwdata/mosaic-core';
 import { InstantiateContext, parseSpec, TableDataNode } from '@uwdata/mosaic-spec';
 import { createAPIContext } from '@uwdata/vgplot';
 import { ContribConnector, dataFormats, jobQuery, JobDataNode, orderData } from '../src/index.js';
+import { withEndOfStream } from '../src/connector.js';
 
 function deferred() {
   let resolve;
@@ -125,7 +126,7 @@ describe('ContribConnector scheduling', () => {
     expect(db.log).toEqual([
       'DROP TABLE IF EXISTS "b"', 'insert b',
       'DROP TABLE IF EXISTS "a"', 'insert a',
-      'CREATE TABLE IF NOT EXISTS "joined" AS SELECT * FROM a JOIN b USING (k)',
+      'CREATE OR REPLACE TABLE "joined" AS SELECT * FROM a JOIN b USING (k)',
       'SELECT * FROM joined'
     ]);
   });
@@ -159,5 +160,14 @@ describe('arrow-api source', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error": "boom"}', { status: 500 })));
     const connector = new ContribConnector({ db: new FakeDB(), sources: { trino: { url: 'x' } } });
     await expect(connector.fetchSource('trino', { query: 'q' })).rejects.toThrow('HTTP status 500: {"error": "boom"}');
+  });
+});
+
+describe('withEndOfStream', () => {
+  it('appends the end-of-stream marker only when missing', () => {
+    const eos = [0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0];
+    expect([...withEndOfStream(new Uint8Array([1, 2]))]).toEqual([1, 2, ...eos]);
+    const complete = new Uint8Array([1, 2, ...eos]);
+    expect(withEndOfStream(complete)).toBe(complete);
   });
 });

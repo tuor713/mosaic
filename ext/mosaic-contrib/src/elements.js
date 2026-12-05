@@ -55,12 +55,26 @@ function showError(element, error) {
  * definitions is ignored; use `<mosaic-view>` elements for display.
  *
  * Events: `mosaic-ready` (params exist, data loading started),
- * `mosaic-loaded` (all data loaded), `mosaic-error`.
+ * `mosaic-loaded` (all data loaded), `mosaic-reloading` and `mosaic-reloaded`
+ * (detail: `{ tables }`), `mosaic-error`. The `reloading` attribute is set
+ * while a reload runs.
  */
 export class MosaicContextElement extends Base {
   constructor() {
     super();
     this.context = new DashboardContext();
+    this.context.addEventListener('reloading', event => {
+      this.toggleAttribute('reloading', true);
+      emit(this, 'mosaic-reloading', event.detail);
+    });
+    this.context.addEventListener('reloaded', event => {
+      this.toggleAttribute('reloading', false);
+      emit(this, 'mosaic-reloaded', event.detail);
+    });
+    this.context.addEventListener('error', event => {
+      this.toggleAttribute('reloading', false);
+      emit(this, 'mosaic-error', event.detail);
+    });
     this._started = false;
     this._ready = Promise.withResolvers();
     this._ready.promise.catch(() => {});
@@ -73,6 +87,12 @@ export class MosaicContextElement extends Base {
   get connector() { return this.context.connector; }
   get api() { return this.context.api; }
   get loaded() { return this.ready.then(ctx => ctx.loaded); }
+
+  /**
+   * Reload tables and the tables depending on them, then refresh all views.
+   * @param {...string} tables Table names; all reloadable tables if omitted.
+   */
+  reload(...tables) { return this.ready.then(ctx => ctx.reload(...tables)); }
 
   /** @param {import('./connector.js').CredentialsProvider} provider */
   set credentials(provider) { this.context.connector.credentials = provider; }

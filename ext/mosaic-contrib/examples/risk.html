@@ -17,8 +17,12 @@ config:
     trino: { type: arrow-api, url: "http://localhost:8888/trino", catalog: memory, schema: default }
 data:
   account: { type: trino, query: 'SELECT * FROM memory.default.account' }
+  risk: { type: trino, query: 'SELECT * FROM memory.default.risk WHERE businessdate = 20250131'}
 vconcat:
 - perspective: account
+  width: 100%
+  height: 300px
+- perspective: risk
   width: 100%
   height: 300px
   </script>

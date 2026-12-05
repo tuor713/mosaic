@@ -102,6 +102,11 @@ export class PerspectiveClient extends MosaicClient {
     return false;
   }
 
+  initialize() {
+    this.stale = this.shown;
+    return super.initialize();
+  }
+
   async prepare() {
     const client = await perspectiveClient(this.coordinator);
     await customElements.whenDefined('perspective-viewer');
@@ -131,6 +136,8 @@ export class PerspectiveClient extends MosaicClient {
     if (generation !== this.generation) return;
     const mc = this.coordinator;
     const previous = this.table;
+    const stale = this.stale;
+    this.stale = false;
     let table = this.from;
     if (filter.length) {
       table = `__mosaic_perspective_${this.id}_${generation}`;
@@ -141,6 +148,12 @@ export class PerspectiveClient extends MosaicClient {
       : { plugin: 'Datagrid', ...this.config };
     // restore() validates the config against the previous table's columns
     await this.viewer.restore({ table: `${CATALOG}.${table}` });
+    if (stale && previous === table) {
+      // Perspective snapshots a table when it creates a view, and only creates
+      // a view when the config changes, so pass through an empty filter first
+      const [column] = Object.keys(await (await this.viewer.getTable()).schema());
+      await this.viewer.restore({ filter: [[column, 'is null', null], [column, 'is not null', null]] });
+    }
     await this.viewer.restore(config);
     this.shown = true;
     this.table = table;

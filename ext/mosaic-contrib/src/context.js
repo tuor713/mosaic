@@ -7,6 +7,9 @@ import { ContribConnector } from './connector.js';
 import { dataFormats, orderData } from './data.js';
 
 const CONTEXT_KEYS = ['meta', 'config', 'data', 'params', 'plotDefaults'];
+const RELOAD_DELAY = 50;
+
+const isAbort = (error) => error?.name === 'AbortError';
 
 /**
  * Parse spec text in YAML or JSON format.
@@ -49,7 +52,7 @@ export function splitSpec(spec) {
  * defaults. Any number of views can be mounted from spec fragments; they share
  * params by name, so interactions in one view update the others.
  */
-export class DashboardContext {
+export class DashboardContext extends EventTarget {
   /**
    * @param {object} [options]
    * @param {ReturnType<typeof createAPIContext>} [options.api] vgplot API context.
@@ -62,6 +65,7 @@ export class DashboardContext {
     baseURL = globalThis.document?.baseURI,
     credentials
   } = {}) {
+    super();
     this.api = api;
     this.baseURL = baseURL;
     this.coordinator = api.context.coordinator;
@@ -73,6 +77,10 @@ export class DashboardContext {
     this.plotDefaults = {};
     /** @type {Promise<unknown>} */
     this.loaded = Promise.resolve();
+    /** Loaders of tables that can be reloaded, in dependency order. */
+    this.loaders = new Map;
+    this._pending = new Set;
+    this._generation = 0;
   }
 
   /**
@@ -97,14 +105,100 @@ export class DashboardContext {
     const ctx = new InstantiateContext({ api: this.api, baseURL: this.baseURL, params: this.params });
     this.addParams(ast.params, ctx);
 
+    const loaders = new Map;
+    Object.assign(ctx, { loaders });
     const queries = [
       ...extensions(ast).map(name => loadExtension(name)),
       ...Object.values(ast.data).map(node => node.instantiate(ctx)).filter(Boolean)
     ];
-    const loaded = Promise.all(queries.map(query => this.coordinator.exec(query)));
+    for (const [name, loader] of loaders) {
+      this.loaders.set(name, loader);
+      for (const param of loader.params) {
+        param.addEventListener('value', () => this.scheduleReload(name, loader.debounce));
+      }
+    }
+    const execs = new Map(queries.map(query => [query, this.exec(query)]));
+    for (const loader of loaders.values()) {
+      execs.get(loader.query)?.finally(() => loader.loaded = true).catch(() => {});
+    }
+    const loaded = Promise.all(execs.values());
     loaded.catch(err => console.error('Mosaic data loading failed:', err));
     this.loaded = Promise.all([this.loaded, loaded]);
     return this;
+  }
+
+  /**
+   * Reload tables, along with the tables that depend on them, then refresh
+   * all views. Without arguments, reloads every reloadable table: those of
+   * trino and arrow definitions, and tables with dependsOn or params.
+   *
+   * Events: `reloading` and `reloaded` (detail: `{ tables }`), or `error`.
+   * A reload superseded by a newer one is aborted without either event.
+   * @param {...string} tables The table names.
+   * @returns {Promise<void>}
+   */
+  async reload(...tables) {
+    const affected = this.affectedTables(tables.length ? tables : [...this.loaders.keys()]);
+    if (!affected.length) return;
+    const generation = ++this._generation;
+    const detail = { tables: affected };
+    this.dispatchEvent(new CustomEvent('reloading', { detail }));
+    try {
+      for (const name of affected) {
+        const loader = this.loaders.get(name);
+        if (loader.loaded) loader.abort();
+      }
+      await Promise.all(affected.map(name => this.coordinator.exec(this.loaders.get(name).query)));
+      if (generation !== this._generation) return;
+      await this.refresh();
+      this.dispatchEvent(new CustomEvent('reloaded', { detail }));
+    } catch (error) {
+      if (isAbort(error) || generation !== this._generation) return;
+      console.error('Mosaic data reload failed:', error);
+      this.dispatchEvent(new CustomEvent('error', { detail: { error, tables: affected } }));
+    }
+  }
+
+  /**
+   * Reload a table after its params settle: waits *delay* milliseconds for
+   * further changes, which are reloaded together.
+   * @param {string} table
+   * @param {number} [delay]
+   */
+  scheduleReload(table, delay = RELOAD_DELAY) {
+    this._pending.add(table);
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => {
+      const tables = [...this._pending].filter(name => this.loaders.get(name)?.changed());
+      this._pending.clear();
+      if (tables.length) this.reload(...tables);
+    }, delay);
+  }
+
+  /**
+   * Re-run all clients against the current data: drop pre-aggregated tables
+   * and cached results, which may be stale, and re-initialize each client so
+   * it also refreshes metadata such as field extents.
+   */
+  async refresh() {
+    const mc = this.coordinator;
+    await mc.preaggregator.dropSchema();
+    mc.manager.cache().clear();
+    for (const client of mc.clients) client.initialize();
+  }
+
+  affectedTables(tables) {
+    const affected = new Set(tables.filter(name => this.loaders.has(name)));
+    for (const [name, { dependsOn }] of this.loaders) {
+      if (dependsOn.some(dep => affected.has(dep))) affected.add(name);
+    }
+    return [...this.loaders.keys()].filter(name => affected.has(name));
+  }
+
+  exec(query) {
+    return this.coordinator.exec(query).catch(error => {
+      if (!isAbort(error)) throw error;
+    });
   }
 
   /**
