@@ -29,8 +29,8 @@ const dataFormats = new Map(
  */
 export function parseData(name, spec, ctx) {
   const def = resolveDataSpec(spec);
-  if (dataFormats.has(def.type)) {
-    const parse = dataFormats.get(def.type);
+  const parse = ctx.dataFormats?.get(def.type) ?? dataFormats.get(def.type);
+  if (parse) {
     return parse(name, def, ctx);
   } else {
     ctx.error('Unrecognized data format type.', spec);

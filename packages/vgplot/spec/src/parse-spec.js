@@ -32,6 +32,8 @@ import { error, paramRef } from './util.js';
  *  Param or Selection AST nodes.
  * @param {any[]} [options.datasets] An array of [name, node] pairs of pre-parsed
  *  dataset definition AST nodes.
+ * @param {Map<string, Function>} [options.dataFormats] Map of additional data
+ *  format types to parse functions, taking precedence over built-in formats.
  * @returns {SpecNode} The top-level AST spec node.
  */
 export function parseSpec(spec, options) {
@@ -50,6 +52,8 @@ export class ParseContext {
    *  Param or Selection AST nodes.
    * @param {any[]} [options.datasets] An array of [name, node] pairs of pre-parsed
    *  dataset definition AST nodes.
+   * @param {Map<string, Function>} [options.dataFormats] Map of additional data
+   *  format types to parse functions, taking precedence over built-in formats.
    */
   constructor({
     components = componentMap(),
@@ -57,7 +61,8 @@ export class ParseContext {
     inputs = inputNames(),
     plot = plotNames(),
     params = [],
-    datasets = []
+    datasets = [],
+    dataFormats = new Map
   } = {}) {
     this.components = components;
     this.transforms = transforms;
@@ -65,6 +70,7 @@ export class ParseContext {
     this.plot = plot;
     this.params = new Map(params);
     this.datasets = new Map(datasets);
+    this.dataFormats = dataFormats;
   }
 
   parse(spec) {
