@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>mosaic-contrib param-dependent data</title>
+  <script src="../dist/mosaic-contrib.iife.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 1rem; }
+    .row { display: flex; gap: 1rem; align-items: flex-start; margin-bottom: 1rem; }
+    #weather-grid { flex: 1; min-width: 0; }
+    h2 { font-size: 1rem; margin: 1.5rem 0 0.5rem; }
+    #status { color: #666; font-size: 0.875rem; }
+    mosaic-context[reloading] ~ * mosaic-view, mosaic-context[reloading] mosaic-view { opacity: 0.5; transition: opacity 0.2s; }
+  </style>
+</head>
+<body>
+  <mosaic-context id="dashboard">
+    <script type="text/yaml">
+      config:
+        sources:
+          trino: { type: arrow-api, url: "http://localhost:8888/trino" }
+      params:
+        year: 2014
+        range: { select: single }
+      data:
+        # reloaded whenever $year changes, like a COB date
+        weather: { type: trino, query: "SELECT * FROM 'seattle-weather.parquet' WHERE year(date) = $year" }
+        # derived from weather, so reloaded with it
+        monthly:
+          type: table
+          dependsOn: weather
+          query: "SELECT month(date) AS month, avg(temp_max) AS temp_max FROM weather GROUP BY ALL"
+        # loaded once: the full history, to pick a date range from
+        overview: { type: trino, query: "SELECT date, temp_max FROM 'seattle-weather.parquet'" }
+        # reloaded when the overview brush settles
+        detail:
+          type: trino
+          debounce: 400
+          query: >
+            SELECT * FROM 'seattle-weather.parquet'
+            WHERE $range[0] IS NULL OR date BETWEEN $range[0] AND $range[1]
+    </script>
+
+    <h2>Year (COB-style param)</h2>
+    <div class="row">
+      <mosaic-view><script type="text/yaml">{ input: menu, label: Year, options: [2012, 2013, 2014, 2015], as: $year }</script></mosaic-view>
+      <mosaic-view id="days"><script type="text/yaml">{ card: Days, from: weather, value: { count: } }</script></mosaic-view>
+      <mosaic-view id="hottest"><script type="text/yaml">{ card: Hottest, from: weather, value: { max: temp_max }, format: { maximumFractionDigits: 1 } }</script></mosaic-view>
+      <span id="status"></span>
+    </div>
+    <div class="row">
+      <mosaic-view id="monthly">
+        <script type="text/yaml">
+          plot:
+          - mark: barY
+            data: { from: monthly }
+            x: month
+            y: temp_max
+            fill: steelblue
+          width: 420
+          height: 160
+        </script>
+      </mosaic-view>
+      <mosaic-view id="weather-grid">
+        <script type="text/yaml">{ perspective: weather, height: 220px, viewer: { sort: [[date, asc]] } }</script>
+      </mosaic-view>
+    </div>
+
+    <h2>Date range (brush the overview)</h2>
+    <mosaic-view id="overview">
+      <script type="text/yaml">
+        plot:
+        - mark: lineY
+          data: { from: overview }
+          x: date
+          y: temp_max
+          stroke: '#999'
+        - select: intervalX
+          as: $range
+        width: 860
+        height: 120
+      </script>
+    </mosaic-view>
+    <div class="row">
+      <mosaic-view id="detail-days"><script type="text/yaml">{ card: Days in range, from: detail, value: { count: } }</script></mosaic-view>
+      <mosaic-view id="detail">
+        <script type="text/yaml">
+          plot:
+          - mark: barX
+            data: { from: detail }
+            x: { count: }
+            y: weather
+            fill: weather
+          width: 420
+          height: 160
+        </script>
+      </mosaic-view>
+    </div>
+  </mosaic-context>
+
+  <script>
+    const dashboard = document.getElementById('dashboard');
+    const status = document.getElementById('status');
+    dashboard.credentials = () => ({ user: 'demo' });
+    dashboard.addEventListener('mosaic-reloading', e => status.textContent = `reloading ${e.detail.tables.join(', ')}…`);
+    dashboard.addEventListener('mosaic-reloaded', e => status.textContent = `reloaded ${e.detail.tables.join(', ')}`);
+    dashboard.addEventListener('mosaic-error', e => status.textContent = `error: ${e.detail.error.message}`);
+  </script>
+</body>
+</html>

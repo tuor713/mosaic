@@ -109,8 +109,29 @@ export class ContribConnector {
   async insertArrow(name, bytes) {
     const con = await this.db.getConnection();
     await con.query(`DROP TABLE IF EXISTS ${asTableRef(name)}`);
-    await con.insertArrowFromIPCStream(bytes, { name, create: true });
+    await con.insertArrowFromIPCStream(withEndOfStream(bytes), { name, create: true });
   }
+}
+
+const END_OF_STREAM = new Uint8Array([0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0]);
+
+/**
+ * Append the Arrow IPC end-of-stream marker if missing. The marker is optional
+ * in the format, and some writers (e.g. DuckDB's) omit it, but DuckDB-WASM's
+ * stream insert only creates the table once it reads the marker, and
+ * otherwise silently creates nothing.
+ * @param {Uint8Array} bytes
+ * @returns {Uint8Array}
+ */
+export function withEndOfStream(bytes) {
+  const tail = bytes.subarray(bytes.length - END_OF_STREAM.length);
+  if (tail.length === END_OF_STREAM.length && tail.every((b, i) => b === END_OF_STREAM[i])) {
+    return bytes;
+  }
+  const result = new Uint8Array(bytes.length + END_OF_STREAM.length);
+  result.set(bytes);
+  result.set(END_OF_STREAM, bytes.length);
+  return result;
 }
 
 /**

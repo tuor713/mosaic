@@ -93,8 +93,9 @@ name, so a brush in one view filters the others.
 
 `<mosaic-context>` properties: `ready` (promise of the `DashboardContext`),
 `loaded`, `params` (Map of Params/Selections), `coordinator`, `connector`,
-`api` (vgplot API), `credentials`, `context`. Events: `mosaic-ready`,
-`mosaic-loaded`, `mosaic-error`.
+`api` (vgplot API), `credentials`, `context`, and `reload(...tables)`.
+Events: `mosaic-ready`, `mosaic-loaded`, `mosaic-reloading`,
+`mosaic-reloaded`, `mosaic-error`.
 
 `<mosaic-view>` properties: `ready` (promise of the rendered element), `spec`.
 Events: `mosaic-view-ready`, `mosaic-error`. All events bubble.
@@ -144,6 +145,10 @@ and `url`), the dataset's request fields, the credentials' `user`/`password`,
 failure, the response text is reported. If the credentials include a `token`,
 it is sent as `Authorization: Bearer <token>`.
 
+The stream's end-of-stream marker may be omitted (DuckDB's writer omits it);
+it is appended before inserting, since DuckDB-WASM otherwise silently creates
+no table.
+
 `examples/mock-arrow-api.py` implements this contract on DuckDB for local
 development (`DELAY=<seconds>` simulates a slow backend).
 
@@ -171,6 +176,62 @@ Internally, each `trino`/`arrow`/`dependsOn` load is a job registered with
 sees a placeholder `CREATE TABLE <name> AS SELECT <id> AS "__contrib_job" FROM
 <dependsOn...>`, which gives the query manager the right table dependencies;
 the connector runs the job instead of the SQL.
+
+## Param-dependent data
+
+Queries of `trino` and `table` definitions can reference Params and
+Selections as `$name`; the table is reloaded when their values change, along
+with every definition that lists it in `dependsOn` (transitively), and then
+all views refresh. See `examples/params.html`.
+
+```yaml
+params:
+  cob: 2026-11-30
+  range: { select: single }          # set by an intervalX brush elsewhere
+data:
+  risk: { type: trino, query: "SELECT * FROM risk WHERE cob = DATE $cob" }
+  totals: { type: table, dependsOn: risk, query: "SELECT book, sum(pv) AS pv FROM risk GROUP BY ALL" }
+  volumes:
+    type: trino
+    debounce: 400                    # wait for a brush to settle
+    query: >
+      SELECT day, sum(qty) AS qty FROM trades
+      WHERE $range[0] IS NULL OR day BETWEEN $range[0] AND $range[1]
+      GROUP BY ALL
+```
+
+Values are inserted as SQL literals that DuckDB and Trino both accept:
+
+| Value | Literal |
+|---|---|
+| string | `'O''Brien'` (YAML dates like `2026-11-30` are strings: write `DATE $cob`) |
+| number, bigint, boolean | `42`, `TRUE` |
+| Date | `DATE '2026-11-30'` at UTC midnight, else `TIMESTAMP '2026-11-30 13:05:07.009'` |
+| array | comma-separated, for `IN ($books)`; `$range[0]` picks an element |
+| null, undefined, missing element | `NULL` |
+
+References inside string literals, quoted identifiers (e.g. Hive's
+`"$path"`) and comments are left alone.
+
+Reload behavior:
+
+- Changes within `debounce` milliseconds (default 50) are reloaded together;
+  param events that leave the query unchanged do not reload.
+- A newer reload aborts an older one still fetching; its table is kept until
+  the new data arrives. The initial load is never aborted: a reload queues
+  behind it.
+- Readers of a reloading table wait for it, then pre-aggregated tables and
+  cached results are dropped and every client is re-initialized, so field
+  extents, menu options and Perspective grids refresh too. Selections are kept.
+- Only definitions loaded by mosaic-contrib reload: `trino`, `arrow`, and
+  `table` with `dependsOn` or params. A plain `table` derived from a reloaded
+  table needs `dependsOn` to follow it.
+
+`<mosaic-context>` sets the `reloading` attribute while a reload runs and
+emits `mosaic-reloading` and `mosaic-reloaded` (detail: `{ tables }`), or
+`mosaic-error` with the error, in which case the old data stays.
+`context.reload(...tables)` (or the element's `reload()`) reloads on demand;
+without arguments it reloads every reloadable table.
 
 ## UI components
 

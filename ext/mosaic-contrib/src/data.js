@@ -1,6 +1,7 @@
 import { DataNode, OptionsNode, TableDataNode } from '@uwdata/mosaic-spec';
 import { createTable } from '@uwdata/mosaic-sql';
 import { ContribConnector, jobQuery } from './connector.js';
+import { bindParams, paramRefs } from './params.js';
 import { fetchArrowFile } from './sources.js';
 
 export const TRINO_DATA = 'trino';
@@ -20,30 +21,39 @@ export function dataFormats() {
 }
 
 function parseTrinoData(name, spec, ctx) {
-  const { type, query, source = 'trino', dependsOn, ...request } = spec;
+  const { type, query, source = 'trino', dependsOn, debounce, ...request } = spec;
   if (!query) ctx.error('Trino data definition requires a query.', spec);
-  return new JobDataNode(name, type, { source, query, ...request }, dependsOn, trinoJob);
+  const options = { dependsOn, debounce, params: queryParams(query, ctx) };
+  return new JobDataNode(name, type, { source, query, ...request }, options, trinoJob);
 }
 
 function parseArrowData(name, spec, ctx) {
   const { type, file, dependsOn } = spec;
   if (!file) ctx.error('Arrow data definition requires a file.', spec);
-  return new JobDataNode(name, type, { file }, dependsOn, arrowJob);
+  return new JobDataNode(name, type, { file }, { dependsOn }, arrowJob);
 }
 
 function parseTableData(name, spec, ctx) {
-  const { type, query, dependsOn, ...options } = spec;
-  if (!dependsOn) {
+  const { type, query, dependsOn, debounce, ...options } = spec;
+  const params = queryParams(query, ctx);
+  if (!dependsOn && !params.length) {
     const opt = {};
     for (const key in options) opt[key] = ctx.maybeSelection(options[key]);
     return new TableDataNode(name, query, new OptionsNode(opt));
   }
-  return new JobDataNode(name, type, { query, ...options }, dependsOn, tableJob);
+  return new JobDataNode(name, type, { query, ...options }, { dependsOn, debounce, params }, tableJob);
 }
 
-function trinoJob(name, { source, ...request }) {
+function queryParams(query, ctx) {
+  const names = [...new Set(paramRefs(String(query ?? '')).map(ref => ref.name))];
+  names.forEach(name => ctx.paramRef(name));
+  return names;
+}
+
+function trinoJob(name, { source, query, ...request }, ctx, bind) {
   return async (connector, { signal }) => {
-    const bytes = await connector.fetchSource(source, request, signal);
+    const bytes = await connector.fetchSource(source, { ...request, query: bind(query) }, signal);
+    signal?.throwIfAborted();
     await connector.insertArrow(name, bytes);
   };
 }
@@ -51,13 +61,17 @@ function trinoJob(name, { source, ...request }) {
 function arrowJob(name, { file }, ctx) {
   const url = ctx.baseURL ? new URL(file, ctx.baseURL).toString() : file;
   return async (connector, { signal }) => {
-    await connector.insertArrow(name, await fetchArrowFile(url, signal));
+    const bytes = await fetchArrowFile(url, signal);
+    signal?.throwIfAborted();
+    await connector.insertArrow(name, bytes);
   };
 }
 
-function tableJob(name, { query, ...options }) {
-  const sql = String(createTable(name, query, options));
-  return (connector, options) => connector.db.query({ type: 'exec', sql }, options);
+function tableJob(name, { query, ...options }, ctx, bind) {
+  return (connector, { signal }) => {
+    const sql = String(createTable(name, bind(query), { replace: true, ...options }));
+    return connector.db.query({ type: 'exec', sql }, { signal });
+  };
 }
 
 /**
@@ -68,23 +82,54 @@ export class JobDataNode extends DataNode {
    * @param {string} name The table name.
    * @param {string} format The data format type.
    * @param {object} spec The format-specific definition.
-   * @param {string[]} [dependsOn] Tables that must be loaded first.
-   * @param {(name: string, spec: object, ctx: any) => import('./connector.js').Job} makeJob
+   * @param {object} options
+   * @param {string | string[]} [options.dependsOn] Tables that must be loaded first.
+   * @param {string[]} [options.params] Names of params referenced by the query.
+   * @param {number} [options.debounce] Milliseconds to wait for further param
+   *  changes before reloading.
+   * @param {(name: string, spec: object, ctx: any, bind: (sql: string) => string) => import('./connector.js').Job} makeJob
    */
-  constructor(name, format, spec, dependsOn, makeJob) {
+  constructor(name, format, spec, { dependsOn, params = [], debounce } = {}, makeJob) {
     super(name, format);
     this.spec = spec;
     this.dependsOn = dependsOn ? [dependsOn].flat() : [];
+    this.params = params;
+    this.debounce = debounce;
     this.makeJob = makeJob;
   }
 
+  /**
+   * Register this definition's load job and return the query that triggers
+   * it. If the context has a `loaders` map, the loader is recorded there so
+   * the table can be reloaded when its params change.
+   */
   instantiate(ctx) {
     const connector = ctx.coordinator.databaseConnector();
     if (!(connector instanceof ContribConnector)) {
       ctx.error(`Data format "${this.format}" requires a ContribConnector.`);
     }
-    const id = connector.addJob(this.makeJob(this.name, this.spec, ctx));
-    return jobQuery(this.name, id, this.dependsOn);
+    const params = new Map(this.params.map(name => [name, ctx.activeParams?.get(name)]));
+    const bind = sql => bindParams(sql, name => params.get(name)?.value);
+    const run = this.makeJob(this.name, this.spec, ctx, bind);
+    const bound = () => bind(String(this.spec.query ?? ''));
+    let controller;
+    let lastBound;
+    const job = (connector, { signal } = {}) => {
+      const current = controller = new AbortController();
+      signal?.addEventListener('abort', () => current.abort(signal.reason));
+      lastBound = bound();
+      return run(connector, { signal: current.signal });
+    };
+    const query = jobQuery(this.name, connector.addJob(job), this.dependsOn);
+    ctx.loaders?.set(this.name, {
+      query,
+      abort: () => controller?.abort(),
+      changed: () => lastBound !== undefined && lastBound !== bound(),
+      params: [...params.values()].filter(Boolean),
+      dependsOn: this.dependsOn,
+      debounce: this.debounce
+    });
+    return query;
   }
 
   codegen(ctx) {
@@ -92,8 +137,13 @@ export class JobDataNode extends DataNode {
   }
 
   toJSON() {
-    const { format, spec, dependsOn } = this;
-    return { type: format, ...spec, ...(dependsOn.length ? { dependsOn } : {}) };
+    const { format, spec, dependsOn, debounce } = this;
+    return {
+      type: format,
+      ...spec,
+      ...(dependsOn.length ? { dependsOn } : {}),
+      ...(debounce != null ? { debounce } : {})
+    };
   }
 }
 
