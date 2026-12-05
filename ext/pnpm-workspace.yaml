@@ -1,0 +1,4 @@
+packages:
+  - "mosaic-contrib"
+allowBuilds:
+  esbuild: false
