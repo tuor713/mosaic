@@ -39,29 +39,71 @@ first. DuckDB-WASM is loaded from jsDelivr at runtime.
 From `file://`, specs must be inline in the page, since relative files can't
 be fetched; backend requests work if the backend allows any origin.
 
-## Mounting a dashboard
+## HTML elements
+
+A dashboard is a `<mosaic-context>` holding shared definitions (`config`,
+`data`, `params`, `plotDefaults`) and any number of `<mosaic-view>` elements,
+each holding a spec fragment with one component (`plot`, `input`, `vconcat`,
+...). Page HTML and CSS do the layout; views share params and selections by
+name, so a brush in one view filters the others.
 
 ```html
 <script src="mosaic-contrib.iife.js"></script>
-<div id="dashboard"></div>
-<script type="text/yaml" id="spec">...</script>
+
+<mosaic-context id="dashboard">
+  <script type="text/yaml">
+    config: { sources: { trino: { url: "https://host/trino" } } }
+    data: { flights: { type: trino, query: "SELECT ..." } }
+    params: { brush: { select: crossfilter } }
+  </script>
+  <div class="grid">
+    <mosaic-view>
+      <script type="text/yaml">
+        plot: [ { mark: rectY, data: { from: flights, filterBy: $brush }, x: { bin: delay }, y: { count: } },
+                { select: intervalX, as: $brush } ]
+      </script>
+    </mosaic-view>
+  </div>
+</mosaic-context>
+
+<mosaic-view src="views/distance.yaml"></mosaic-view>  <!-- outside the context is fine -->
+
 <script>
-  MosaicContrib.mount(
-    document.getElementById('dashboard'),
-    document.getElementById('spec').textContent,
-    { credentials: (source) => ({ user: 'me', password: '...' }) }
-  ).then(({ params, coordinator, loaded }) => { /* ... */ });
+  document.getElementById('dashboard').credentials = (source) => ({ user: 'me', password: '...' });
 </script>
 ```
 
-`mount(element, spec, options)` takes a spec object or YAML/JSON text and
-resolves once the views are built. Views render as their tables finish
-loading; `loaded` resolves when all data has loaded. The result also exposes
-`params` (named Params/Selections), `coordinator` and `connector`.
-`MosaicContrib.vg` is the vgplot API for further scripting.
+- Specs are inline `<script type="text/yaml">` or `application/json` children,
+  or fetched from a `src` URL (HTTP only).
+- A view uses its enclosing context, or the page's only `<mosaic-context>`.
+  One dashboard per page.
+- Views may define new params and `plotDefaults` (merged over the context's);
+  `data` and `config` belong in the context.
+- Elements start once the document is parsed, so page scripts can set
+  `credentials` first. The callback may return a promise, e.g. resolved by a
+  login form.
+- Errors are shown in place of the failing element.
 
-Options: `baseURL` (for relative data files, defaults to the page URL),
-`credentials`, and `api` (a vgplot API context).
+`<mosaic-context>` properties: `ready` (promise of the `DashboardContext`),
+`loaded`, `params` (Map of Params/Selections), `coordinator`, `connector`,
+`api` (vgplot API), `credentials`, `context`. Events: `mosaic-ready`,
+`mosaic-loaded`, `mosaic-error`.
+
+`<mosaic-view>` properties: `ready` (promise of the rendered element), `spec`.
+Events: `mosaic-view-ready`, `mosaic-error`. All events bubble.
+
+### JavaScript API
+
+`new DashboardContext({ api, baseURL, credentials })` is the non-DOM core:
+`load(spec)` registers sources, queues data loads and creates params;
+`view(spec)` resolves to a view's DOM element.
+
+`mount(element, spec, options)` mounts a complete single spec (shared
+definitions plus a root component) into an element and resolves to
+`{ element, context, params, coordinator, connector, loaded }`.
+
+Views render as their tables finish loading rather than waiting for all data.
+`MosaicContrib.vg` is the vgplot API for further scripting.
 
 ## Data sources
 
