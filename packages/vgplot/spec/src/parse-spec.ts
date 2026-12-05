@@ -17,6 +17,7 @@ import type { JSONValue, Spec, SpecComponent } from './spec/index.js';
 import { error, paramRef } from './util.js';
 
 type ComponentsMap = Map<string, (arg0: RootComponent, arg1: ParseContext) => RootNode>;
+type DataFormatsMap = Map<string, (name: string, def: unknown, ctx: ParseContext) => ParsedData>;
 type RootComponent = SpecComponent & { $schema?: string };
 
 /**
@@ -28,6 +29,8 @@ type RootComponent = SpecComponent & { $schema?: string };
  * @property plot The names of supported plot elements.
  * @property params An array of [name, node] pairs of pre-parsed Param or Selection AST nodes.
  * @property datasets An array of [name, node] pairs of pre-parsed dataset definition AST nodes.
+ * @property dataFormats Map of additional data format types to parse functions, taking precedence
+ *   over built-in formats.
  */
 interface ParseOptions {
   components?: ComponentsMap;
@@ -36,6 +39,7 @@ interface ParseOptions {
   plot?: PlotNames;
   params?: [string, SelectionNode | ParamNode][];
   datasets?: [string, ParsedData][];
+  dataFormats?: DataFormatsMap;
 }
 
 export class ParseContext {
@@ -45,6 +49,7 @@ export class ParseContext {
   plot: PlotNames;
   params: Map<string, SelectionNode | ParamNode>;
   datasets: Map<string, ParsedData>;
+  dataFormats: DataFormatsMap;
   plotDefaults: PlotAttributeNode[];
   /** Create a new parser context. */
   constructor({
@@ -54,6 +59,7 @@ export class ParseContext {
     plot = plotNames(),
     params = [],
     datasets = [],
+    dataFormats = new Map(),
   }: ParseOptions = {}) {
     this.components = components;
     this.transforms = transforms;
@@ -61,6 +67,7 @@ export class ParseContext {
     this.plot = plot;
     this.params = new Map(params);
     this.datasets = new Map(datasets);
+    this.dataFormats = dataFormats;
     this.plotDefaults = [];
   }
 

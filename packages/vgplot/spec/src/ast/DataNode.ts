@@ -51,9 +51,10 @@ const dataFormats = new Map<Format, ParseFn>([
 /** Parse a data definition spec. */
 export function parseData(name: string, spec: DataDefinition, ctx: ParseContext): ParsedData {
   const def = resolveDataSpec(spec, ctx);
-  // (`def.type` has been narrowed to all that exist)
-  // oxlint-disable-next-line typescript/no-non-null-assertion
-  const parse = dataFormats.get(def.type)!;
+  const parse = ctx.dataFormats.get(def.type) ?? dataFormats.get(def.type);
+  if (!parse) {
+    ctx.error('Unrecognized data format type.', spec);
+  }
   return parse(name, def, ctx);
 }
 
