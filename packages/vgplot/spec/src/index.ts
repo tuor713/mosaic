@@ -2,6 +2,7 @@ export { astToDOM, InstantiateContext } from './ast-to-dom.js';
 export { astToESM, CodegenContext } from './ast-to-esm.js';
 export { astToPython, PythonCodegenContext } from './ast-to-python.js';
 export { parseSpec } from './parse-spec.js';
+export { componentMap } from './config/components.js';
 
 export * from './constants.js';
 export { ASTNode } from './ast/ASTNode.js';
