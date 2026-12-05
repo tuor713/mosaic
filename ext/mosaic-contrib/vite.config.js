@@ -12,6 +12,7 @@ export default defineConfig({
   ssr: { resolve: { conditions: [sourceCondition, ...conditions] } },
   server: { open: '/examples/index.html' },
   build: {
+    target: 'esnext',
     lib: {
       entry: 'src/index.js',
       name: 'MosaicContrib',

@@ -10,6 +10,18 @@ importers:
 
   mosaic-contrib:
     dependencies:
+      '@perspective-dev/client':
+        specifier: 5.11.0
+        version: 5.11.0
+      '@perspective-dev/server':
+        specifier: 5.11.0
+        version: 5.11.0
+      '@perspective-dev/viewer':
+        specifier: 5.11.0
+        version: 5.11.0
+      '@perspective-dev/viewer-datagrid':
+        specifier: 5.11.0
+        version: 5.11.0
       '@uwdata/mosaic-core':
         specifier: link:../../packages/mosaic/core
         version: link:../../packages/mosaic/core
@@ -59,6 +71,27 @@ packages:
 
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
+
+  '@perspective-dev/client@5.11.0':
+    resolution: {integrity: sha512-nwOoWj+w2272J0io1MlVdz7AyXh8U5I+w78z/zMxYjssjRBbgR0nyh5Tkqeaq0gFVy6xwJqNcee5shRBao6FCg==}
+    engines: {node: '>=22.12 <27'}
+    peerDependencies:
+      '@clickhouse/client-web': ^1.12.0
+      '@duckdb/duckdb-wasm': ^1.30.0
+    peerDependenciesMeta:
+      '@clickhouse/client-web':
+        optional: true
+      '@duckdb/duckdb-wasm':
+        optional: true
+
+  '@perspective-dev/server@5.11.0':
+    resolution: {integrity: sha512-OQXCPxIoCd668HSw6SRdbfZ8RygPAxlno4YE4fP8YqL++LOjMEA8bSyQryzh+VrO1JYWIb3N5bGfsRxjzZ3mEg==}
+
+  '@perspective-dev/viewer-datagrid@5.11.0':
+    resolution: {integrity: sha512-QlTTR2s0Ri9xAuR1vOz7n4IvuPZ9vp3mPZtV2DPEMmea/P2Noc9QNGmdjUHixhWMKuGBvxy+iqhaSKvKhxj3MA==}
+
+  '@perspective-dev/viewer@5.11.0':
+    resolution: {integrity: sha512-VzlMI0HKMTRoPp/i93fcQJEg32KMG4HzH7WGAIFyed+FGHfCS3TVbWTbS5vrxrKKzC06AEwLYRK1ztBR1t5OVw==}
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     resolution: {integrity: sha512-xCW8CkL/ualx/SbYqeG9iK87lJCZGDQ0soE+kaORJ0Bd+pHALyE4qK7BStmEAyYWLEzZ3/biSIpA6/7GDFvzIg==}
@@ -197,6 +230,12 @@ packages:
   bcp-47@2.1.2:
     resolution: {integrity: sha512-wsv86UuNFuPnVieKLyECTT+CP1WSAHeoIg5P3xu2kA9Z+7fVPoKt7dxzSeEhtJel0AI+NW3fIW3KtTKQKUCngg==}
 
+  bn.js@5.2.5:
+    resolution: {integrity: sha512-Vq886eXykuP5E6HcKSSStP3bJgrE6In5WKxVUvJ8XGpWWYs2xZHWqUwzCtGgEtBcxyd57KBFDPFoUfNzdaHCNg==}
+
+  buffer-pipe@0.0.3:
+    resolution: {integrity: sha512-GlxfuD/NrKvCNs0Ut+7b1IHjylfdegMBxQIlZHj7bObKVQBxB5S84gtm2yu1mQ8/sSggceWBDPY0cPXgvX2MuA==}
+
   chai@6.3.0:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
     engines: {node: '>=18'}
@@ -264,6 +303,9 @@ packages:
     peerDependenciesMeta:
       '@napi-rs/canvas':
         optional: true
+
+  leb128@0.0.5:
+    resolution: {integrity: sha512-elbNtfmu3GndZbesVF6+iQAfVjOXW9bM/aax9WwMlABZW+oK9sbAZEXoewaPHmL34sxa8kVwWsru8cNE/yn2gg==}
 
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
@@ -378,14 +420,28 @@ packages:
     resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
     engines: {node: ^10 || ^12 || >=14}
 
+  pro_self_extracting_wasm@0.0.11:
+    resolution: {integrity: sha512-8KYD7XaKB66FuwrgJYoDgptSpc82gKog4mMO5SGJ0NT6v1sRH2vFvBTxpvo8DbzNGIM2zG6WcS/4LeUxcPutVw==}
+    hasBin: true
+
   punycode@2.3.1:
     resolution: {integrity: sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==}
     engines: {node: '>=6'}
+
+  regular-layout@0.8.1:
+    resolution: {integrity: sha512-Y5ITsF4icnQgwLdphVMgbPG8ko2clTyYbrHHp3JP0ouO5e/4G+m1isS1mnPUO/hbq2mX0tahK4Ca8+LQNrUaTA==}
+
+  regular-table@0.9.2:
+    resolution: {integrity: sha512-E5EjrGEp6Pxo55nPCqv//gq4R6yyQZjUJby+PUT+k+eJd327MsZpar6Eem27fTTkzqV5I7BsvzArCySDnzl1Jg==}
+    engines: {node: '>=16'}
 
   rolldown@1.3.4:
     resolution: {integrity: sha512-p2rq4bfBmF0M6yaR8+A89fbkBQynZI2fxUW4G07eq9kpctAkpo7q5BZ4X4Mo4XZ7HHROu33cX9PeopUFN6u+2Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
+
+  safe-buffer@5.2.1:
+    resolution: {integrity: sha512-rp3So07KcdmmKbGvgaNxQSJr7bGVSVk5S9Eq1F+ppbRo70+YeaDxkw5Dd8NPN+GD6bjnYm2VuPuCXmpuYvmCXQ==}
 
   saxes@6.0.0:
     resolution: {integrity: sha512-xAg7SOnEhrm5zI3puOOKyy1OMcMlIJZYNJY7xLBwSze0UjhPLnWfj2GF2EpT0jmzaJKIWKHLsaSSajf35bcYnA==}
@@ -397,6 +453,10 @@ packages:
 
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
+
+  stoppable@1.1.0:
+    resolution: {integrity: sha512-KXDYZ9dszj6bzvnEMRYvxgeTHU74QBFL54XKtP3nyMuJ81CFYtABZ3bAzL2EdFUaEwJOBOgENyFj3R7oTzDyyw==}
+    engines: {node: '>=4', npm: '>=6'}
 
   tinybench@6.2.5:
     resolution: {integrity: sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA==}
@@ -534,6 +594,18 @@ packages:
     engines: {node: '>=20.11'}
     hasBin: true
 
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   xml-name-validator@5.0.0:
     resolution: {integrity: sha512-EvGK8EJ3DhaHfbRlETOWAS5pO9MZITeauHKJyb8wyajUfQUenkIg2MvLDTZ4T/TgIcm3HU0TFBgWWboAZ30UHg==}
     engines: {node: '>=18'}
@@ -560,6 +632,39 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@oxc-project/types@0.160.0': {}
+
+  '@perspective-dev/client@5.11.0':
+    dependencies:
+      '@perspective-dev/server': 5.11.0
+      stoppable: 1.1.0
+      ws: 8.23.1
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@perspective-dev/server@5.11.0': {}
+
+  '@perspective-dev/viewer-datagrid@5.11.0':
+    dependencies:
+      '@perspective-dev/client': 5.11.0
+      '@perspective-dev/viewer': 5.11.0
+      regular-table: 0.9.2
+    transitivePeerDependencies:
+      - '@clickhouse/client-web'
+      - '@duckdb/duckdb-wasm'
+      - bufferutil
+      - utf-8-validate
+
+  '@perspective-dev/viewer@5.11.0':
+    dependencies:
+      '@perspective-dev/client': 5.11.0
+      pro_self_extracting_wasm: 0.0.11
+      regular-layout: 0.8.1
+    transitivePeerDependencies:
+      - '@clickhouse/client-web'
+      - '@duckdb/duckdb-wasm'
+      - bufferutil
+      - utf-8-validate
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     optional: true
@@ -643,6 +748,12 @@ snapshots:
       is-alphanumerical: 2.0.1
       is-decimal: 2.0.1
 
+  bn.js@5.2.5: {}
+
+  buffer-pipe@0.0.3:
+    dependencies:
+      safe-buffer: 5.2.1
+
   chai@6.3.0: {}
 
   data-urls@8.0.0:
@@ -712,6 +823,11 @@ snapshots:
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - '@noble/hashes'
+
+  leb128@0.0.5:
+    dependencies:
+      bn.js: 5.2.5
+      buffer-pipe: 0.0.3
 
   lightningcss-android-arm64@1.33.0:
     optional: true
@@ -793,7 +909,15 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.3.0
 
+  pro_self_extracting_wasm@0.0.11:
+    dependencies:
+      leb128: 0.0.5
+
   punycode@2.3.1: {}
+
+  regular-layout@0.8.1: {}
+
+  regular-table@0.9.2: {}
 
   rolldown@1.3.4:
     dependencies:
@@ -817,6 +941,8 @@ snapshots:
       '@rolldown/binding-win32-arm64-msvc': 1.3.4
       '@rolldown/binding-win32-x64-msvc': 1.3.4
 
+  safe-buffer@5.2.1: {}
+
   saxes@6.0.0:
     dependencies:
       xmlchars: 2.2.0
@@ -824,6 +950,8 @@ snapshots:
   source-map-js@1.3.0: {}
 
   std-env@4.3.0: {}
+
+  stoppable@1.1.0: {}
 
   tinybench@6.2.5: {}
 
@@ -900,6 +1028,8 @@ snapshots:
       - '@noble/hashes'
 
   why-is-node-running@3.2.1: {}
+
+  ws@8.23.1: {}
 
   xml-name-validator@5.0.0: {}
 

@@ -2,6 +2,7 @@ import { coordinator as globalCoordinator } from '@uwdata/mosaic-core';
 import { astToDOM, InstantiateContext, parseSpec } from '@uwdata/mosaic-spec';
 import { createAPIContext, loadExtension } from '@uwdata/vgplot';
 import { parse as parseYAML } from 'yaml';
+import { components } from './components/index.js';
 import { ContribConnector } from './connector.js';
 import { dataFormats, orderData } from './data.js';
 
@@ -122,7 +123,7 @@ export class DashboardContext {
     }
     const ast = parseSpec(
       { ...root, params: shared.params, plotDefaults: { ...this.plotDefaults, ...shared.plotDefaults } },
-      { dataFormats: dataFormats(), params: Object.entries(this.paramNodes) }
+      { components: components(), dataFormats: dataFormats(), params: Object.entries(this.paramNodes) }
     );
     for (const [name, node] of Object.entries(ast.params)) {
       if (!(name in this.paramNodes)) this.paramNodes[name] = node;
