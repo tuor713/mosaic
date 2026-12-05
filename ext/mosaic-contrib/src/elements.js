@@ -1,0 +1,162 @@
+import { DashboardContext, parseSpecText } from './context.js';
+
+// lets the module load outside browsers, e.g. in Node tests
+const Base = globalThis.HTMLElement ?? class {};
+
+const SPEC_SCRIPT = ':scope > script[type="text/yaml"], :scope > script[type="application/json"]';
+
+/**
+ * Run a callback once the document is parsed, so that page scripts have run
+ * and an element's inline spec children exist. Custom elements upgrade as
+ * soon as their start tag is parsed, before their children.
+ * @param {() => void} callback
+ */
+function whenParsed(callback) {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', callback, { once: true });
+  } else {
+    queueMicrotask(callback);
+  }
+}
+
+/**
+ * Read an element's spec from its `src` attribute or an inline script child.
+ * @param {Element} element
+ * @returns {Promise<object | null>}
+ */
+async function readSpec(element) {
+  const src = element.getAttribute('src');
+  if (src) {
+    const res = await fetch(new URL(src, document.baseURI));
+    if (!res.ok) throw new Error(`Failed to load spec ${src}: HTTP status ${res.status}`);
+    return parseSpecText(await res.text());
+  }
+  const script = element.querySelector(SPEC_SCRIPT);
+  return script ? parseSpecText(script.textContent) : null;
+}
+
+function emit(element, type, detail) {
+  element.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }));
+}
+
+function showError(element, error) {
+  console.error(error);
+  const message = document.createElement('pre');
+  message.className = 'mosaic-error';
+  message.textContent = String(error?.message ?? error);
+  element.replaceChildren(message);
+  emit(element, 'mosaic-error', { error });
+}
+
+/**
+ * `<mosaic-context>` holds a dashboard's data sources, params, and plot
+ * defaults. It starts loading once the document is parsed, so page scripts
+ * can set `credentials` first. Any content of a spec other than shared
+ * definitions is ignored; use `<mosaic-view>` elements for display.
+ *
+ * Events: `mosaic-ready` (params exist, data loading started),
+ * `mosaic-loaded` (all data loaded), `mosaic-error`.
+ */
+export class MosaicContextElement extends Base {
+  constructor() {
+    super();
+    this.context = new DashboardContext();
+    this._started = false;
+    this._ready = Promise.withResolvers();
+    this._ready.promise.catch(() => {});
+    /** @type {Promise<DashboardContext>} Resolves once definitions are loaded. */
+    this.ready = this._ready.promise;
+  }
+
+  get params() { return this.context.params; }
+  get coordinator() { return this.context.coordinator; }
+  get connector() { return this.context.connector; }
+  get api() { return this.context.api; }
+  get loaded() { return this.ready.then(ctx => ctx.loaded); }
+
+  /** @param {import('./connector.js').CredentialsProvider} provider */
+  set credentials(provider) { this.context.connector.credentials = provider; }
+  get credentials() { return this.context.connector.credentials; }
+
+  connectedCallback() {
+    if (this._started) return;
+    this._started = true;
+    whenParsed(() => this.start());
+  }
+
+  async start() {
+    try {
+      const spec = await readSpec(this);
+      if (spec) this.context.load(spec);
+      this._ready.resolve(this.context);
+      emit(this, 'mosaic-ready', { context: this.context });
+      this.context.loaded.then(
+        () => emit(this, 'mosaic-loaded', { context: this.context }),
+        error => emit(this, 'mosaic-error', { error })
+      );
+    } catch (error) {
+      this._ready.reject(error);
+      showError(this, error);
+    }
+  }
+}
+
+/**
+ * `<mosaic-view>` displays a spec fragment (a plot, input, vconcat, ...) using
+ * the data and params of the enclosing `<mosaic-context>`, or of the page's
+ * only `<mosaic-context>` if it is placed outside one.
+ *
+ * Events: `mosaic-view-ready`, `mosaic-error`.
+ */
+export class MosaicViewElement extends Base {
+  constructor() {
+    super();
+    this._started = false;
+    this._ready = Promise.withResolvers();
+    this._ready.promise.catch(() => {});
+    /** @type {Promise<Element | SVGSVGElement>} Resolves once the view is built. */
+    this.ready = this._ready.promise;
+  }
+
+  connectedCallback() {
+    if (this._started) return;
+    this._started = true;
+    whenParsed(() => this.start());
+  }
+
+  /** @returns {MosaicContextElement | null} */
+  get contextElement() {
+    return this.closest('mosaic-context') ?? document.querySelector('mosaic-context');
+  }
+
+  async start() {
+    try {
+      const host = this.contextElement;
+      if (!host) throw new Error('<mosaic-view> requires a <mosaic-context> on the page.');
+      await customElements.whenDefined('mosaic-context');
+      const [context, spec] = await Promise.all([host.ready, readSpec(this)]);
+      if (!spec) throw new Error('<mosaic-view> has no spec.');
+      this.spec = spec;
+      const element = await context.view(spec);
+      this.replaceChildren(element);
+      this._ready.resolve(element);
+      emit(this, 'mosaic-view-ready', { element });
+    } catch (error) {
+      this._ready.reject(error);
+      showError(this, error);
+    }
+  }
+}
+
+/**
+ * Register the custom elements, unless already registered.
+ */
+export function defineElements() {
+  if (!globalThis.customElements) return;
+  for (const [name, type] of [
+    ['mosaic-context', MosaicContextElement],
+    ['mosaic-view', MosaicViewElement]
+  ]) {
+    if (!customElements.get(name)) customElements.define(name, type);
+  }
+}

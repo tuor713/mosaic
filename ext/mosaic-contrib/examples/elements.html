@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>mosaic-contrib elements</title>
+  <script src="../dist/mosaic-contrib.iife.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; }
+    header { display: flex; gap: 1rem; align-items: center; padding: 0.5rem 1rem; background: #f3f4f6; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: 1rem; }
+    .panel { border: 1px solid #ddd; border-radius: 6px; padding: 0.5rem; }
+    .panel h2 { font-size: 0.9rem; margin: 0 0 0.5rem; color: #555; }
+    footer { padding: 1rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Flights</strong>
+    <form id="login">
+      <input name="user" placeholder="user" value="demo">
+      <input name="password" type="password" placeholder="password">
+      <button>Load</button>
+    </form>
+    <span id="status">waiting for login</span>
+  </header>
+
+  <mosaic-context id="dashboard">
+    <script type="text/yaml">
+      config:
+        sources:
+          trino: { type: arrow-api, url: "http://localhost:8888/trino", catalog: hive, schema: default }
+      data:
+        flights: { type: trino, query: "SELECT delay, distance, time FROM 'flights-200k.parquet'" }
+        weather: { type: trino, query: "SELECT * FROM 'seattle-weather.parquet'" }
+      params:
+        brush: { select: crossfilter }
+      plotDefaults:
+        width: 420
+        height: 160
+    </script>
+
+    <div class="grid">
+      <div class="panel">
+        <h2>Arrival delay</h2>
+        <mosaic-view id="delay">
+          <script type="text/yaml">
+            plot:
+            - mark: rectY
+              data: { from: flights, filterBy: $brush }
+              x: { bin: delay }
+              y: { count: }
+              fill: steelblue
+            - select: intervalX
+              as: $brush
+          </script>
+        </mosaic-view>
+      </div>
+      <div class="panel">
+        <h2>Distance</h2>
+        <mosaic-view id="distance">
+          <script type="text/yaml">
+            plot:
+            - mark: rectY
+              data: { from: flights, filterBy: $brush }
+              x: { bin: distance }
+              y: { count: }
+              fill: steelblue
+            - select: intervalX
+              as: $brush
+          </script>
+        </mosaic-view>
+      </div>
+    </div>
+  </mosaic-context>
+
+  <footer class="panel">
+    <h2>Weather (outside the context element)</h2>
+    <mosaic-view id="weather">
+      <script type="text/yaml">
+        plot:
+        - mark: barX
+          data: { from: weather }
+          x: { count: }
+          y: weather
+          fill: weather
+      </script>
+    </mosaic-view>
+  </footer>
+
+  <script>
+    const dashboard = document.getElementById('dashboard');
+    const status = document.getElementById('status');
+    const login = document.getElementById('login');
+    dashboard.credentials = () => new Promise(resolve => {
+      login.addEventListener('submit', event => {
+        event.preventDefault();
+        status.textContent = 'loading…';
+        resolve({ user: login.user.value, password: login.password.value });
+      }, { once: true });
+    });
+    const t0 = performance.now();
+    dashboard.addEventListener('mosaic-loaded', () => {
+      status.textContent = `loaded in ${Math.round(performance.now() - t0)} ms`;
+    });
+    dashboard.addEventListener('mosaic-error', event => {
+      status.textContent = `error: ${event.detail.error.message}`;
+    });
+  </script>
+</body>
+</html>
