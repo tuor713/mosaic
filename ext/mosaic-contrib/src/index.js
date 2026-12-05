@@ -1,5 +1,6 @@
 import { defineElements } from './elements.js';
 
+export * from './components/index.js';
 export { ContribConnector, jobQuery } from './connector.js';
 export { DashboardContext, contribConnector, parseSpecText, splitSpec } from './context.js';
 export { dataFormats, orderData, JobDataNode } from './data.js';

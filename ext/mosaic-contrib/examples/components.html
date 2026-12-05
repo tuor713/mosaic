@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>mosaic-contrib components</title>
+  <script src="../dist/mosaic-contrib.iife.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 1rem; }
+    .row { display: flex; gap: 1rem; align-items: flex-start; margin-bottom: 1rem; }
+    .grow { flex: 1; min-width: 0; }
+  </style>
+</head>
+<body>
+  <mosaic-context id="dashboard">
+    <script type="text/yaml">
+      config:
+        sources:
+          trino: { type: arrow-api, url: "http://localhost:8888/trino" }
+      data:
+        flights: { type: trino, query: "SELECT delay, distance, time FROM 'flights-200k.parquet'" }
+        weather: { type: trino, query: "SELECT * FROM 'seattle-weather.parquet'" }
+      params:
+        brush: { select: crossfilter }
+        pick: { select: intersect }
+    </script>
+  </mosaic-context>
+
+  <div class="row">
+    <mosaic-view id="card-count"><script type="text/yaml">{ card: Flights, from: flights, value: { count: }, filterBy: $brush }</script></mosaic-view>
+    <mosaic-view id="card-delay"><script type="text/yaml">{ card: Avg delay, from: flights, value: { avg: delay }, format: { maximumFractionDigits: 1 }, filterBy: $brush }</script></mosaic-view>
+    <mosaic-view id="card-days"><script type="text/yaml">{ card: Days, from: weather, value: "count(DISTINCT date)", filterBy: $pick }</script></mosaic-view>
+  </div>
+
+  <div class="row">
+    <mosaic-view id="filters-brush"><script type="text/yaml">{ filters: $brush, label: Flight filters }</script></mosaic-view>
+    <mosaic-view id="filters-pick"><script type="text/yaml">{ filters: $pick, label: Weather filter }</script></mosaic-view>
+  </div>
+
+  <div class="row">
+    <mosaic-view id="delay">
+      <script type="text/yaml">
+        plot:
+        - mark: rectY
+          data: { from: flights, filterBy: $brush }
+          x: { bin: delay }
+          y: { count: }
+          fill: steelblue
+        - select: intervalX
+          as: $brush
+        width: 420
+        height: 160
+      </script>
+    </mosaic-view>
+    <mosaic-view id="weather-plot">
+      <script type="text/yaml">
+        plot:
+        - mark: barX
+          data: { from: weather, filterBy: $pick }
+          x: { count: }
+          y: weather
+          fill: weather
+        width: 420
+        height: 160
+      </script>
+    </mosaic-view>
+  </div>
+
+  <div class="row">
+    <div class="grow">
+      <mosaic-view id="flights-grid">
+        <script type="text/yaml">
+          perspective: flights
+          filterBy: $brush
+          height: 300px
+          viewer: { sort: [[delay, desc]] }
+        </script>
+      </mosaic-view>
+    </div>
+    <div class="grow">
+      <mosaic-view id="weather-grid">
+        <script type="text/yaml">
+          perspective: weather
+          as: $pick
+          selectBy: weather
+          height: 300px
+          viewer: { sort: [[temp_max, desc]] }
+        </script>
+      </mosaic-view>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('dashboard').credentials = () => ({ user: 'demo' });
+  </script>
+</body>
+</html>

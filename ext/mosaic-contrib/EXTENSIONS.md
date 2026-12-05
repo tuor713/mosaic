@@ -13,6 +13,7 @@ keep pulling from `uwdata/mosaic` with minimal conflicts.
 |---|---|
 | `packages/vgplot/spec/src/parse-spec.js` | `ParseContext` accepts a `dataFormats` option |
 | `packages/vgplot/spec/src/ast/DataNode.js` | `parseData` consults `ctx.dataFormats` before the built-in formats |
+| `packages/vgplot/spec/src/index.ts` | Exports `componentMap`, to extend the spec components |
 
 After pulling from upstream, re-apply these if they conflict.
 
@@ -34,7 +35,7 @@ first. DuckDB-WASM is loaded from jsDelivr at runtime.
 | Bundle | Use |
 |---|---|
 | `mosaic-contrib.iife.js` | Classic `<script>`; defines `window.MosaicContrib`. Works from `file://`. |
-| `mosaic-contrib.mjs` | ES module; needs HTTP (browsers block module scripts on `file://`). |
+| `mosaic-contrib.mjs` | ES module; needs HTTP (browsers block module scripts on `file://`). Perspective is split into chunks loaded on first use, so keep the `dist/` files together. |
 
 From `file://`, specs must be inline in the page, since relative files can't
 be fetched; backend requests work if the backend allows any origin.
@@ -164,3 +165,76 @@ Internally, each `trino`/`arrow`/`dependsOn` load is a job registered with
 sees a placeholder `CREATE TABLE <name> AS SELECT <id> AS "__contrib_job" FROM
 <dependsOn...>`, which gives the query manager the right table dependencies;
 the connector runs the job instead of the SQL.
+
+## UI components
+
+Components are available in view specs, from JavaScript via
+`MosaicContrib.createComponent(name, options)`, and can be added with
+`defineComponent`. Option values like `$brush` resolve to the dashboard's
+Params and Selections.
+
+### card
+
+```yaml
+{ card: Avg delay, from: flights, value: { avg: delay }, filterBy: $brush, format: { maximumFractionDigits: 1 } }
+```
+
+Shows one aggregate value. `value` is SQL text (`"count(DISTINCT date)"`) or
+one of `avg count first last max median min mode stddev sum variance` with a
+column (`{ count: }` counts rows). `format` takes `Intl.NumberFormat` options;
+the label defaults to the `card` value.
+
+Cards query exact values. With `preagg: true` they use Mosaic's
+pre-aggregation like charts do: faster on large tables, but interval brushes
+snap to pixel bins, so values are approximate (e.g. 9,779 instead of 9,480
+for a delay brush on the flights example).
+
+### filters
+
+```yaml
+{ filters: $brush, label: Flight filters, empty: None }
+```
+
+Lists a selection's active clauses, each with a button to clear it, plus
+"Clear all" for several. Clearing also resets the clause's source, so brushes
+and grid row highlights disappear.
+
+### perspective
+
+```yaml
+perspective: flights        # the table
+filterBy: $brush            # filter the grid by a selection
+as: $pick                   # update a selection when a row is selected
+selectBy: [weather]         # the row columns for that selection (default: all)
+height: 300px
+viewer: { sort: [[delay, desc]], columns: [delay, distance] }   # Perspective viewer config
+```
+
+A Perspective 5.11 datagrid on the dashboard's DuckDB-WASM tables, through
+Perspective's DuckDB virtual server; it requires the DuckDB-WASM connector.
+Users' grid settings (sort, columns, ...) persist across filter changes.
+
+Perspective's DuckDB server caches tables by name and only works on base
+tables (it orders by `rowid`, which views lack), so each filter change writes
+the filtered rows to a new table (`__mosaic_perspective_<id>_<n>`) that the
+grid switches to; the previous one is dropped. Unfiltered grids read the
+source table directly. Expect a copy of the filtered rows per change.
+
+Perspective's WebAssembly and theme CSS load from jsDelivr; override
+`MosaicContrib.perspectiveAssets` before the first grid is created to serve
+them elsewhere.
+
+### Writing components
+
+```js
+MosaicContrib.defineComponent('badge', (options, { coordinator }) => {
+  const el = document.createElement('span');
+  // options.filterBy etc. arrive as Selection instances; connect a
+  // MosaicClient to the coordinator to query data
+  return el;
+});
+```
+
+A component that publishes selection clauses should pass itself (or an object
+with a `reset()` method) as the clause `source`, so the filters component can
+reset it.
