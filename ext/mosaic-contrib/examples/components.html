@@ -32,6 +32,19 @@
   </div>
 
   <div class="row">
+    <mosaic-view id="slicer-weather"><script type="text/yaml">{ slicer: weather, from: weather, as: $pick, multiple: true, label: Weather }</script></mosaic-view>
+    <mosaic-view id="slicer-segment">
+      <script type="text/yaml">
+        slicer: Conditions
+        as: $pick
+        options:
+          Wet: { weather: [rain, drizzle, snow] }
+          Dry: { weather: [sun, fog] }
+      </script>
+    </mosaic-view>
+  </div>
+
+  <div class="row">
     <mosaic-view id="filters-brush"><script type="text/yaml">{ filters: $brush, label: Flight filters }</script></mosaic-view>
     <mosaic-view id="filters-pick"><script type="text/yaml">{ filters: $pick, label: Weather filter }</script></mosaic-view>
   </div>
