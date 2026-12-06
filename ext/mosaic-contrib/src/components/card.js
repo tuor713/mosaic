@@ -2,15 +2,8 @@ import { MosaicClient } from '@uwdata/mosaic-core';
 import {
   avg, count, first, last, max, median, min, mode, Query, stddev, sum, variance, verbatim
 } from '@uwdata/mosaic-sql';
-import { injectStyles } from './styles.js';
 
 const aggregates = { avg, count, first, last, max, median, min, mode, stddev, sum, variance };
-
-const CSS = `
-:where(.mosaic-card) { display: inline-flex; flex-direction: column; gap: 0.25em; padding: 0.75em 1.25em; border: 1px solid #e0e0e0; border-radius: 8px; background: #fff; min-width: 8em; }
-:where(.mosaic-card-label) { font-size: 0.75em; font-weight: 600; color: #777; text-transform: uppercase; letter-spacing: 0.05em; }
-:where(.mosaic-card-value) { font-size: 1.75em; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-`;
 
 /**
  * Convert a card value spec to a SQL expression: a SQL string, or an object
@@ -48,7 +41,6 @@ export class CardClient extends MosaicClient {
     this.expr = cardExpression(value ?? { count: null });
     this.formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, ...format });
 
-    injectStyles('mosaic-contrib-card', CSS);
     this.element = document.createElement('div');
     this.element.className = 'mosaic-card';
     const labelEl = document.createElement('div');

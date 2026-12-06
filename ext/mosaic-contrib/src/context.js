@@ -3,6 +3,7 @@ import { astToDOM, InstantiateContext, parseSpec } from '@uwdata/mosaic-spec';
 import { createAPIContext, loadExtension } from '@uwdata/vgplot';
 import { parse as parseYAML } from 'yaml';
 import { components } from './components/index.js';
+import { checkStylesheet } from './components/styles.js';
 import { ContribConnector } from './connector.js';
 import { dataFormats, orderData } from './data.js';
 
@@ -212,6 +213,7 @@ export class DashboardContext extends EventTarget {
     if (typeof spec === 'string') spec = parseSpecText(spec);
     const [shared, root] = splitSpec(spec);
     if (!root) throw new Error('View spec has no component to display.');
+    checkStylesheet();
     if (shared.data || shared.config) {
       throw new Error('Define data and config in the dashboard context, not in a view.');
     }

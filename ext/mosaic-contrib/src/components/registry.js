@@ -1,5 +1,6 @@
 import { coordinator as globalCoordinator } from '@uwdata/mosaic-core';
 import { ASTNode, componentMap, OptionsNode } from '@uwdata/mosaic-spec';
+import { checkStylesheet } from './styles.js';
 
 /**
  * @typedef {object} ComponentContext
@@ -34,6 +35,7 @@ export function defineComponent(name, factory) {
 export function createComponent(name, options = {}, context = {}) {
   const factory = registry.get(name);
   if (!factory) throw new Error(`Unknown component: ${name}`);
+  checkStylesheet();
   return factory(options, { coordinator: globalCoordinator(), ...context });
 }
 

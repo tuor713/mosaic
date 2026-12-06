@@ -1,4 +1,4 @@
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defaultClientConditions, defaultServerConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -13,7 +13,7 @@ const conditions = process.env.VITEST
 // classic-script bundle (examples load dist/mosaic-contrib.iife.js), so serve
 // the build output untouched.
 function serveDist() {
-  const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.map': 'application/json' };
+  const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.map': 'application/json', '.css': 'text/css' };
   return {
     name: 'serve-dist',
     configureServer(server) {
@@ -28,8 +28,17 @@ function serveDist() {
   };
 }
 
+function emitStylesheet() {
+  return {
+    name: 'emit-stylesheet',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'mosaic-contrib.css', source: readFileSync('src/styles.css', 'utf8') });
+    }
+  };
+}
+
 export default defineConfig({
-  plugins: [serveDist()],
+  plugins: [serveDist(), emitStylesheet()],
   resolve: { conditions: [sourceCondition, ...conditions] },
   ssr: { resolve: { conditions: [sourceCondition, ...conditions] } },
   server: { open: '/examples/index.html' },

@@ -6,9 +6,9 @@ import { ContribConnector, createComponent, DashboardContext, SlicerClient, slic
 
 const rows = (...values) => ({ toArray: () => values });
 const tick = () => new Promise(resolve => setTimeout(resolve));
-const labels = el => [...el.querySelectorAll('button')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : ''));
+const labels = el => [...el.querySelectorAll('button')].map(b => b.lastChild.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : ''));
 async function click(el, text, init) {
-  [...el.querySelectorAll('button')].find(b => b.textContent === text).dispatchEvent(new MouseEvent('click', init));
+  [...el.querySelectorAll('button')].find(b => b.lastChild.textContent === text).dispatchEvent(new MouseEvent('click', init));
   await tick();
 }
 

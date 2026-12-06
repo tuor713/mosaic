@@ -1,14 +1,3 @@
-import { injectStyles } from './styles.js';
-
-const CSS = `
-:where(.mosaic-filters) { display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center; font-size: 0.875em; }
-:where(.mosaic-filters-label) { font-weight: 600; color: #555; }
-:where(.mosaic-filters-empty) { color: #999; }
-:where(.mosaic-filter) { display: inline-flex; gap: 0.4em; align-items: center; padding: 0.2em 0.3em 0.2em 0.6em; border-radius: 999px; background: #eef2f7; }
-:where(.mosaic-filter button, .mosaic-filters-clear) { border: none; background: none; cursor: pointer; color: #555; font: inherit; }
-:where(.mosaic-filter button:hover, .mosaic-filters-clear:hover) { color: #000; }
-`;
-
 /**
  * Describe a selection clause for display, rounding long decimals.
  * @param {import('@uwdata/mosaic-core').SelectionClause} clause
@@ -26,7 +15,6 @@ export function describeClause(clause) {
  */
 export function filters({ filters: selection, label = 'Filters', empty = 'None' }) {
   if (!selection?.clauses) throw new Error('The filters component requires a selection, e.g. filters: $brush.');
-  injectStyles('mosaic-contrib-filters', CSS);
   const element = document.createElement('div');
   element.className = 'mosaic-filters';
 
