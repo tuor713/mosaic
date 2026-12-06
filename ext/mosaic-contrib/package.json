@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.js"
+    ".": "./src/index.js",
+    "./style.css": "./src/styles.css"
   },
   "scripts": {
     "dev": "vite",

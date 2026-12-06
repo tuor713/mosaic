@@ -23,7 +23,7 @@ After pulling from upstream, re-apply these if they conflict.
 pnpm install                      # at the repo root, as usual
 cd ext && pnpm install
 cd mosaic-contrib
-pnpm build                        # dist/mosaic-contrib.mjs and dist/mosaic-contrib.iife.js
+pnpm build                        # dist/mosaic-contrib.{mjs,iife.js,css}
 pnpm test
 pnpm dev                          # serves examples/index.html from source
 ```
@@ -41,6 +41,7 @@ first. DuckDB-WASM is loaded from jsDelivr at runtime.
 | Bundle | Use |
 |---|---|
 | `mosaic-contrib.iife.js` | Classic `<script>`; defines `window.MosaicContrib`. Works from `file://`. |
+| `mosaic-contrib.css` | Component styles; link it from every page (see [Styling](#styling)). |
 | `mosaic-contrib.mjs` | ES module; needs HTTP (browsers block module scripts on `file://`). Perspective is split into chunks loaded on first use, so keep the `dist/` files together. |
 
 From `file://`, specs must be inline in the page, since relative files can't
@@ -55,6 +56,7 @@ each holding a spec fragment with one component (`plot`, `input`, `vconcat`,
 name, so a brush in one view filters the others.
 
 ```html
+<link rel="stylesheet" href="mosaic-contrib.css">
 <script src="mosaic-contrib.iife.js"></script>
 
 <mosaic-context id="dashboard">
@@ -310,8 +312,8 @@ gets the selected value (or an array of values with *multiple*), where a
 filter option's value is its label; a param with an array value suits SQL
 like `WHERE book IN ($books)`. The slicer follows later param updates.
 
-Buttons are styled with `.mosaic-slicer-option[aria-pressed]`, and the
-`--mosaic-slicer-accent` CSS variable sets the selected color.
+Selected buttons have `aria-pressed="true"`, and show a ✓ when
+`mosaic-contrib.css` is missing.
 
 ### perspective
 
@@ -366,6 +368,47 @@ Perspective's WebAssembly and theme CSS load from jsDelivr (the stylesheet
 with CORS, since the viewer reads its rules to discover the themes); override
 `MosaicContrib.perspectiveAssets` before the first grid is created to serve
 them elsewhere.
+
+### Styling
+
+Components carry no styles of their own; `mosaic-contrib.css` (or
+`import 'mosaic-contrib/style.css'` with a bundler) styles them, along with
+upstream inputs (`menu`, `slider`, `search`, `table`) inside `<mosaic-view>`
+and `mount()` containers (which get the `mosaic-contrib` class). Without it,
+components work but are unstyled, and the console warns once.
+
+The rules sit in the `mosaic-contrib` cascade layer, so any unlayered page
+rule wins over them regardless of specificity, including over state rules:
+an unlayered `.mosaic-slicer-option { background: #eee }` also replaces the
+selected background. To tweak a property while keeping states, add the rule
+to the layer, where normal specificity applies:
+
+```css
+@layer mosaic-contrib { .mosaic-slicer-option { background: #eee; } }
+```
+
+To theme, override the variables:
+
+```css
+:root { --mosaic-accent: #b6423d; --mosaic-radius: 4px; }
+```
+
+| Variable | Use |
+|---|---|
+| `--mosaic-accent`, `--mosaic-on-accent` | Selected slicer options and their text |
+| `--mosaic-text`, `--mosaic-muted` | Values; labels and secondary text |
+| `--mosaic-surface`, `--mosaic-border` | Card, button and table header backgrounds; borders |
+| `--mosaic-chip`, `--mosaic-hover` | Filter chips; table row hover |
+| `--mosaic-radius` | Card corners |
+
+Colors follow the page's `color-scheme`: set `:root { color-scheme: light dark; }`
+for dark mode with the OS setting.
+
+Component markup is part of the API: `.mosaic-card` (`-label`, `-value`),
+`.mosaic-filters` (`-label`, `-empty`, `-clear`) with `.mosaic-filter` chips,
+and `.mosaic-slicer` (`-label`, `-options`, `-option[aria-pressed]`, `-status`,
+with `-options[aria-busy]` while loading). Perspective grids are styled by
+their theme (`viewer: { theme: ... }`) and `--psp-*` variables.
 
 ### Writing components
 

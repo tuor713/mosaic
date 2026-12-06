@@ -1,15 +1,20 @@
+let checked = false;
+
 /**
- * Add a stylesheet to the document once. Rules should use `:where()` so that
- * page styles override them.
- * @param {string} id A unique id for the stylesheet.
- * @param {string} css The stylesheet text.
+ * Warn once if mosaic-contrib.css is not loaded, as components are unstyled
+ * without it. Checks after the page has loaded, so the stylesheet may be
+ * added later than the script.
  */
-export function injectStyles(id, css) {
-  if (typeof document === 'undefined' || document.getElementById(id)) return;
-  const style = document.createElement('style');
-  style.id = id;
-  style.textContent = css;
-  document.head.prepend(style);
+export function checkStylesheet() {
+  if (checked || typeof window === 'undefined' || typeof getComputedStyle === 'undefined') return;
+  checked = true;
+  const check = () => {
+    if (!getComputedStyle(document.documentElement).getPropertyValue('--mosaic-contrib')) {
+      console.warn('mosaic-contrib: mosaic-contrib.css is not loaded, so components are unstyled. Add <link rel="stylesheet" href="mosaic-contrib.css"> to the page.');
+    }
+  };
+  if (document.readyState === 'complete') check();
+  else window.addEventListener('load', check, { once: true });
 }
 
 /**

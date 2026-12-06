@@ -14,6 +14,7 @@ export async function mount(element, spec, options) {
   if (typeof spec === 'string') spec = parseSpecText(spec);
   const context = new DashboardContext(options).load(spec);
   const content = await context.view(splitSpec(spec)[1]);
+  element.classList.add('mosaic-contrib');
   element.replaceChildren(content);
   const { params, coordinator, connector, loaded } = context;
   return { element: content, context, params, coordinator, connector, loaded };

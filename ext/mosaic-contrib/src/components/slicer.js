@@ -1,16 +1,5 @@
 import { isParam, isSelection, MosaicClient } from '@uwdata/mosaic-core';
 import { and, column, count, isInDistinct, literal, or, Query } from '@uwdata/mosaic-sql';
-import { injectStyles } from './styles.js';
-
-const CSS = `
-:where(.mosaic-slicer) { display: flex; flex-wrap: wrap; gap: 0.4em 0.75em; align-items: center; font-size: 0.875em; }
-:where(.mosaic-slicer-label) { font-weight: 600; color: #555; }
-:where(.mosaic-slicer-options) { display: flex; flex-wrap: wrap; gap: 0.4em; }
-:where(.mosaic-slicer-option) { font: inherit; padding: 0.25em 0.8em; border: 1px solid #ccd3dc; border-radius: 999px; background: #fff; color: #333; cursor: pointer; }
-:where(.mosaic-slicer-option:hover) { border-color: var(--mosaic-slicer-accent, #3d6fb6); }
-:where(.mosaic-slicer-status) { color: #999; }
-:where(.mosaic-slicer-option[aria-pressed="true"]) { background: var(--mosaic-slicer-accent, #3d6fb6); border-color: var(--mosaic-slicer-accent, #3d6fb6); color: #fff; }
-`;
 
 const isObject = v => v != null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Date);
 const asArray = v => Array.isArray(v) ? v : [v];
@@ -111,7 +100,6 @@ export class SlicerClient extends MosaicClient {
     // the pre-aggregator maps clause fields to columns of its views by node identity
     this.fields = new Map([...names].map(name => [name, column(name)]));
 
-    injectStyles('mosaic-contrib-slicer', CSS);
     this.element = document.createElement('div');
     this.element.className = 'mosaic-slicer';
     if (label) {
@@ -298,8 +286,16 @@ export class SlicerClient extends MosaicClient {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'mosaic-slicer-option';
-    button.textContent = text;
     button.setAttribute('aria-pressed', String(pressed));
+    // keeps the selection visible when mosaic-contrib.css is missing
+    if (pressed) {
+      const check = document.createElement('span');
+      check.className = 'mosaic-slicer-check';
+      check.setAttribute('aria-hidden', 'true');
+      check.textContent = '✓ ';
+      button.append(check);
+    }
+    button.append(text);
     button.addEventListener('click', onClick);
     return button;
   }

@@ -1,0 +1,140 @@
+/*
+ * mosaic-contrib component styles. Rules sit in a cascade layer, so any
+ * unlayered page rule overrides them. Theme by overriding the variables:
+ *
+ *   :root { --mosaic-accent: #b6423d; --mosaic-radius: 4px; }
+ *
+ * Colors follow the page's color-scheme, so `:root { color-scheme: light dark; }`
+ * on the page enables dark mode.
+ */
+@layer mosaic-contrib {
+  :root {
+    --mosaic-contrib: 1;
+    --mosaic-accent: #3d6fb6;
+    --mosaic-on-accent: #fff;
+    --mosaic-text: light-dark(#222, #e4e6ea);
+    --mosaic-muted: light-dark(#6b7280, #9aa1ab);
+    --mosaic-surface: light-dark(#fff, #1d1f23);
+    --mosaic-border: light-dark(#dde2e8, #3a3e45);
+    --mosaic-chip: light-dark(#eef2f7, #2a2e35);
+    --mosaic-hover: light-dark(#eef1fb, #262b36);
+    --mosaic-radius: 8px;
+  }
+
+  /* upstream vgplot inputs, as styled by the Jupyter widget and docs site */
+  :is(mosaic-view, .mosaic-contrib) {
+    .input { margin-right: 1em; }
+    .input > * { vertical-align: middle; }
+    .input label:first-of-type { margin-right: 0.5em; }
+    .input label.value { display: inline-block; margin-left: 0.5em; min-width: 40px; }
+    .input table {
+      position: relative;
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-variant-numeric: tabular-nums;
+      box-sizing: border-box;
+      width: 100%;
+      margin: 0;
+      font-size: 13px;
+      line-height: 15.6px;
+    }
+    .input thead th {
+      position: sticky;
+      top: 0;
+      background: var(--mosaic-surface);
+      color: var(--mosaic-text);
+      text-align: left;
+      vertical-align: bottom;
+      cursor: ns-resize;
+      border-bottom: 1px solid var(--mosaic-border);
+    }
+    .input :is(td, th) {
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      padding: 3px 6.5px 3px 0;
+    }
+    .input td { vertical-align: top; border-bottom: 1px solid var(--mosaic-border); }
+    .input tbody tr:hover { background: var(--mosaic-hover); }
+  }
+
+  .mosaic-card {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 0.25em;
+    min-width: 8em;
+    padding: 0.75em 1.25em;
+    border: 1px solid var(--mosaic-border);
+    border-radius: var(--mosaic-radius);
+    background: var(--mosaic-surface);
+    color: var(--mosaic-text);
+  }
+  .mosaic-card-label {
+    font-size: 0.75em;
+    font-weight: 600;
+    color: var(--mosaic-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .mosaic-card-value {
+    font-size: 1.75em;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mosaic-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em;
+    align-items: center;
+    font-size: 0.875em;
+  }
+  .mosaic-filters-label { font-weight: 600; color: var(--mosaic-muted); }
+  .mosaic-filters-empty { color: var(--mosaic-muted); opacity: 0.7; }
+  .mosaic-filter {
+    display: inline-flex;
+    gap: 0.4em;
+    align-items: center;
+    padding: 0.2em 0.3em 0.2em 0.6em;
+    border-radius: 999px;
+    background: var(--mosaic-chip);
+    color: var(--mosaic-text);
+  }
+  .mosaic-filter button, .mosaic-filters-clear {
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: var(--mosaic-muted);
+    font: inherit;
+  }
+  .mosaic-filter button:hover, .mosaic-filters-clear:hover { color: var(--mosaic-text); }
+
+  .mosaic-slicer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4em 0.75em;
+    align-items: center;
+    font-size: 0.875em;
+  }
+  .mosaic-slicer-label { font-weight: 600; color: var(--mosaic-muted); }
+  .mosaic-slicer-options { display: flex; flex-wrap: wrap; gap: 0.4em; }
+  .mosaic-slicer-status { color: var(--mosaic-muted); }
+  .mosaic-slicer-option {
+    font: inherit;
+    padding: 0.25em 0.8em;
+    border: 1px solid var(--mosaic-border);
+    border-radius: 999px;
+    background: var(--mosaic-surface);
+    color: var(--mosaic-text);
+    cursor: pointer;
+  }
+  .mosaic-slicer-option:hover { border-color: var(--mosaic-accent); }
+  .mosaic-slicer-option[aria-pressed="true"] {
+    background: var(--mosaic-accent);
+    border-color: var(--mosaic-accent);
+    color: var(--mosaic-on-accent);
+  }
+  .mosaic-slicer-check { display: none; }
+}
