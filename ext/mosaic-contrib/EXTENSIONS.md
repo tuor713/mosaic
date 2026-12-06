@@ -266,6 +266,53 @@ Lists a selection's active clauses, each with a button to clear it, plus
 "Clear all" for several. Clearing also resets the clause's source, so brushes
 and grid row highlights disappear.
 
+### slicer
+
+A horizontal row of toggle buttons that filters a selection or sets a param.
+
+```yaml
+slicer: book                # the column to slice on
+from: positions             # its distinct values become the options
+as: $filter                 # a selection to filter, or a param to set
+filterBy: $filter           # optional: options narrow with other filters
+multiple: true              # select several options (default: one at a time)
+value: FX                   # optional initial selection
+label: Book                 # defaults to the column; false for none
+all: All                    # the clear-selection button; false for none
+```
+
+Options can also be listed explicitly, as values of the column, as
+`{ label, value }` (an array value means any of its values) or as a map from
+label to value or filter. A filter maps columns to values that all must
+match, which suits segments spanning several columns:
+
+```yaml
+slicer: product
+options: [BOND, IRS, { label: Swaptions, value: [SWAPTION, CAPFLOOR] }]
+---
+slicer: Segment             # only a label here, as no option uses the column
+options:
+  IG Cash: { product: BOND, ratingtier: IG }
+  HY Cash: { product: BOND, ratingtier: HY }
+  Rates: { product: [IRS, SWAPTION] }
+multiple: true
+as: $filter
+```
+
+Selecting several options combines them with OR. With `from` and explicit
+options, options with no matching rows (after `filterBy`) are hidden; this
+counts every option in one query on each filter change. Selected options stay
+visible so they can be cleared.
+
+Without *multiple*, clicking the selected option clears it. With *multiple*,
+clicks toggle options and Ctrl/Cmd-click selects only that option. A param
+gets the selected value (or an array of values with *multiple*), where a
+filter option's value is its label; a param with an array value suits SQL
+like `WHERE book IN ($books)`. The slicer follows later param updates.
+
+Buttons are styled with `.mosaic-slicer-option[aria-pressed]`, and the
+`--mosaic-slicer-accent` CSS variable sets the selected color.
+
 ### perspective
 
 ```yaml
