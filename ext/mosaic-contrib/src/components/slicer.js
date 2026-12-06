@@ -8,6 +8,7 @@ const CSS = `
 :where(.mosaic-slicer-options) { display: flex; flex-wrap: wrap; gap: 0.4em; }
 :where(.mosaic-slicer-option) { font: inherit; padding: 0.25em 0.8em; border: 1px solid #ccd3dc; border-radius: 999px; background: #fff; color: #333; cursor: pointer; }
 :where(.mosaic-slicer-option:hover) { border-color: var(--mosaic-slicer-accent, #3d6fb6); }
+:where(.mosaic-slicer-status) { color: #999; }
 :where(.mosaic-slicer-option[aria-pressed="true"]) { background: var(--mosaic-slicer-accent, #3d6fb6); border-color: var(--mosaic-slicer-accent, #3d6fb6); color: #fff; }
 `;
 
@@ -100,6 +101,8 @@ export class SlicerClient extends MosaicClient {
     this.options = this.explicit ?? [];
     /** @type {Set<string> | null} Option keys with rows, if known. */
     this.available = null;
+    /** @type {'loading' | Error | null} */
+    this.status = this.explicit ? null : 'loading';
     /** @type {Map<string, SlicerOption>} */
     this.selected = new Map;
 
@@ -158,6 +161,7 @@ export class SlicerClient extends MosaicClient {
   }
 
   queryResult(data) {
+    this.status = null;
     const rows = data.toArray();
     if (this.explicit) {
       const row = rows[0] ?? {};
@@ -166,6 +170,14 @@ export class SlicerClient extends MosaicClient {
       this.options = slicerOptions(rows.map(r => r.value), this.column, this.format);
     }
     this.render();
+    return this;
+  }
+
+  queryError(error) {
+    if (!this.explicit) {
+      this.status = error;
+      this.render();
+    }
     return this;
   }
 
@@ -259,7 +271,16 @@ export class SlicerClient extends MosaicClient {
   }
 
   render() {
-    const { selected, available } = this;
+    const { selected, available, status } = this;
+    this.buttons.setAttribute('aria-busy', String(status === 'loading'));
+    if (status) {
+      const el = document.createElement('span');
+      el.className = 'mosaic-slicer-status';
+      el.textContent = status === 'loading' ? 'Loading…' : '⚠';
+      if (status instanceof Error) el.title = status.message;
+      this.buttons.replaceChildren(el);
+      return;
+    }
     const visible = this.options.filter(opt => !available || available.has(opt.key) || selected.has(opt.key));
     for (const opt of selected.values()) {
       if (!visible.some(v => v.key === opt.key)) visible.push(opt);

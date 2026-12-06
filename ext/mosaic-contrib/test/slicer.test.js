@@ -81,6 +81,7 @@ describe('slicer', () => {
 
   it('reads options from a table and hides explicit options without rows', () => {
     const client = new SlicerClient({ slicer: 'book', from: 'pos' });
+    expect(client.element.textContent).toBe('bookLoading…');
     expect(String(client.query())).toBe('SELECT DISTINCT "book" AS "value" FROM "pos" ORDER BY "book"');
     client.queryResult(rows({ value: 'FX' }, { value: null }));
     expect(labels(client.element)).toEqual(['All*', 'FX', '(blank)']);
@@ -89,6 +90,14 @@ describe('slicer', () => {
     expect(String(segs.query())).toContain(`count(*) FILTER (WHERE (("product" IN ('BOND')) AND ("ratingtier" IN ('IG')))) AS "o0"`);
     segs.queryResult(rows({ o0: 3n, o1: 0n, o2: 1 }));
     expect(labels(segs.element)).toEqual(['All*', 'IG Cash', 'Rates']);
+  });
+
+  it('shows query errors in place of table options', () => {
+    const client = new SlicerClient({ slicer: 'book', from: 'pos', label: false });
+    client.queryError(new Error('no table'));
+    expect(client.element.querySelector('.mosaic-slicer-status').title).toBe('no table');
+    client.queryResult(rows({ value: 'FX' }));
+    expect(labels(client.element)).toEqual(['All*', 'FX']);
   });
 
   it('keeps hidden selected options visible so they can be cleared', () => {
