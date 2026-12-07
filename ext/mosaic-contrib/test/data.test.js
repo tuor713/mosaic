@@ -156,6 +156,19 @@ describe('arrow-api source', () => {
     });
   });
 
+  it('passes extra fields through, letting the dataset override the source', async () => {
+    const fetch = vi.fn(async () => new Response(new Uint8Array([1])));
+    vi.stubGlobal('fetch', fetch);
+    const connector = new ContribConnector({
+      db: new FakeDB(),
+      sources: { trino: { url: 'http://trino/', env: 'uat', format: 'arrow-lz4', extraCredentials: { k: 'v' } } }
+    });
+    await connector.fetchSource('trino', { query: 'SELECT 1', env: 'prod' });
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+      env: 'prod', format: 'arrow-lz4', extraCredentials: { k: 'v' }, query: 'SELECT 1'
+    });
+  });
+
   it('reports backend errors', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error": "boom"}', { status: 500 })));
     const connector = new ContribConnector({ db: new FakeDB(), sources: { trino: { url: 'x' } } });

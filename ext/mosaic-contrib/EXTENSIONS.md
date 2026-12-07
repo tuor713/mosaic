@@ -141,11 +141,25 @@ All three accept `dependsOn` (a name or list of names).
 
 ### Arrow API contract
 
-`arrow-api` sources `POST` JSON to `url`: the source's fields (except `type`
-and `url`), the dataset's request fields, the credentials' `user`/`password`,
-`query`, and `format: "arrow"`. The response must be an Arrow IPC stream; on
-failure, the response text is reported. If the credentials include a `token`,
-it is sent as `Authorization: Bearer <token>`.
+`arrow-api` sources `POST` JSON to `url` with `format: "arrow"`, then the
+source's fields (except `type` and `url`), the credentials' `user`/`password`,
+and the dataset's request fields with `query`; later ones win. Any other
+field passes through as is, so backend options go straight into the source
+or dataset:
+
+```yaml
+config:
+  sources:
+    trino: { type: arrow-api, url: "https://host/trino", env: uat, catalog: hive }
+data:
+  positions: { type: trino, env: prod, query: "SELECT ..." }   # env: prod for this one
+```
+
+Field values are sent as written, without param binding; only `query` takes
+`$param` references. A source may override `format` for a backend that names
+its Arrow format differently, but the response must still be an Arrow IPC
+stream; on failure, the response text is reported. If the credentials include
+a `token`, it is sent as `Authorization: Bearer <token>`.
 
 The stream's end-of-stream marker may be omitted (DuckDB's writer omits it);
 it is appended before inserting, since DuckDB-WASM otherwise silently creates
