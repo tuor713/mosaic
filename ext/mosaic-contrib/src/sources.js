@@ -32,7 +32,7 @@ async function fetchArrowAPI(source, request, credentials = {}, signal) {
   const res = await fetch(url, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ ...defaults, ...login, ...request, format: 'arrow' }),
+    body: JSON.stringify({ format: 'arrow', ...defaults, ...login, ...request }),
     signal
   });
   if (!res.ok) {
