@@ -11,6 +11,19 @@ const CONTEXT_KEYS = ['meta', 'config', 'data', 'params', 'plotDefaults'];
 const RELOAD_DELAY = 50;
 
 const isAbort = (error) => error?.name === 'AbortError';
+const now = () => performance.now();
+
+/**
+ * @typedef {object} LoadProgress The load state of a data definition.
+ * @property {string} name The table name.
+ * @property {string} type The data type, such as trino or parquet.
+ * @property {string[]} dependsOn
+ * @property {'queued' | 'loading' | 'done' | 'error' | 'cancelled'} status
+ * @property {number} [start] When loading started (`performance.now()`).
+ * @property {number} [end] When loading finished.
+ * @property {number} [bytes] Bytes downloaded from a backend or file.
+ * @property {Error} [error]
+ */
 
 /**
  * Parse spec text in YAML or JSON format.
@@ -82,6 +95,17 @@ export class DashboardContext extends EventTarget {
     this.loaders = new Map;
     this._pending = new Set;
     this._generation = 0;
+    /** @type {Map<string, LoadProgress>} Load state by table name. */
+    this.progress = new Map;
+    this._runs = new Map;
+    this._sqlNames = new Map;
+    this.connector.addEventListener('execstart', ({ detail }) => {
+      const name = this._sqlNames.get(detail.sql);
+      if (name) this.setProgress(name, { status: 'loading', start: now(), end: undefined, bytes: undefined, error: undefined });
+    });
+    this.connector.addEventListener('insert', ({ detail }) => {
+      if (this.progress.get(detail.table)?.status === 'loading') this.setProgress(detail.table, { bytes: detail.bytes });
+    });
   }
 
   /**
@@ -108,23 +132,31 @@ export class DashboardContext extends EventTarget {
 
     const loaders = new Map;
     Object.assign(ctx, { loaders });
-    const queries = [
-      ...extensions(ast).map(name => loadExtension(name)),
-      ...Object.values(ast.data).map(node => node.instantiate(ctx)).filter(Boolean)
-    ];
+    const datasets = Object.entries(ast.data)
+      .map(([name, node]) => ({ name, node, query: node.instantiate(ctx) }))
+      .filter(({ query }) => query);
     for (const [name, loader] of loaders) {
       this.loaders.set(name, loader);
       for (const param of loader.params) {
         param.addEventListener('value', () => this.scheduleReload(name, loader.debounce));
       }
     }
-    const execs = new Map(queries.map(query => [query, this.exec(query)]));
-    for (const loader of loaders.values()) {
-      execs.get(loader.query)?.finally(() => loader.loaded = true).catch(() => {});
+    for (const { name, node, query } of datasets) {
+      this._sqlNames.set(String(query), name);
+      this.progress.set(name, { name, type: node.format, dependsOn: node.dependsOn ?? [], status: 'queued' });
     }
-    const loaded = Promise.all(execs.values());
+    const execs = [
+      ...extensions(ast).map(name => this.exec(loadExtension(name))),
+      ...datasets.map(({ name, query }) => {
+        const exec = this.exec(query, name);
+        if (loaders.has(name)) exec.finally(() => loaders.get(name).loaded = true).catch(() => {});
+        return exec;
+      })
+    ];
+    const loaded = Promise.all(execs);
     loaded.catch(err => console.error('Mosaic data loading failed:', err));
     this.loaded = Promise.all([this.loaded, loaded]);
+    this.loaded.catch(() => {});
     return this;
   }
 
@@ -149,7 +181,7 @@ export class DashboardContext extends EventTarget {
         const loader = this.loaders.get(name);
         if (loader.loaded) loader.abort();
       }
-      await Promise.all(affected.map(name => this.coordinator.exec(this.loaders.get(name).query)));
+      await Promise.all(affected.map(name => this.track(name, this.coordinator.exec(this.loaders.get(name).query))));
       if (generation !== this._generation) return;
       await this.refresh();
       this.dispatchEvent(new CustomEvent('reloaded', { detail }));
@@ -196,10 +228,48 @@ export class DashboardContext extends EventTarget {
     return [...this.loaders.keys()].filter(name => affected.has(name));
   }
 
-  exec(query) {
-    return this.coordinator.exec(query).catch(error => {
+  exec(query, name) {
+    const exec = this.coordinator.exec(query);
+    return (name ? this.track(name, exec) : exec).catch(error => {
       if (!isAbort(error)) throw error;
     });
+  }
+
+  /**
+   * Track a table's load: queued until the connector starts it, then done,
+   * failed or cancelled when *exec* settles, unless a newer load is pending.
+   * @param {string} name
+   * @param {Promise<unknown>} exec
+   */
+  track(name, exec) {
+    this._runs.set(name, (this._runs.get(name) ?? 0) + 1);
+    if (this.progress.get(name)?.status !== 'loading') this.setProgress(name, { status: 'queued' });
+    const settle = (error) => {
+      const runs = this._runs.get(name) - 1;
+      this._runs.set(name, runs);
+      if (runs > 0) {
+        // the query manager runs writes to a table in order, so the newer load starts after this one
+        this.setProgress(name, { status: 'queued' });
+        return;
+      }
+      const status = !error ? 'done' : isAbort(error) ? 'cancelled' : 'error';
+      this.setProgress(name, { status, end: now(), error });
+    };
+    exec.then(() => settle(), settle);
+    return exec;
+  }
+
+  /**
+   * Update a table's load progress and dispatch a `progress` event (detail:
+   * the table's LoadProgress).
+   * @param {string} name
+   * @param {Partial<LoadProgress>} update
+   */
+  setProgress(name, update) {
+    const entry = this.progress.get(name);
+    if (!entry) return;
+    Object.assign(entry, update);
+    this.dispatchEvent(new CustomEvent('progress', { detail: { ...entry } }));
   }
 
   /**

@@ -14,4 +14,5 @@ export { CardClient, cardExpression } from './card.js';
 export { describeClause } from './filters.js';
 export { clickedValues, PerspectiveClient, perspectiveAssets } from './perspective.js';
 export { SlicerClient, slicerOptions } from './slicer.js';
+export { formatBytes, formatDuration, ProgressOverlay, progressOverlay } from './progress.js';
 export { injectStylesheet } from './styles.js';

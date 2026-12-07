@@ -106,6 +106,38 @@ Events: `mosaic-ready`, `mosaic-loaded`, `mosaic-reloading`,
 `<mosaic-view>` properties: `ready` (promise of the rendered element), `spec`.
 Events: `mosaic-view-ready`, `mosaic-error`. All events bubble.
 
+### Loading progress
+
+```html
+<mosaic-progress></mosaic-progress>
+```
+
+An optional overlay listing data loads, one line per table, like package
+manager downloads: a spinner while loading, the table's data type, the
+downloaded size or what it is waiting for (`waiting for positions`), and the
+time taken. Times show in milliseconds up to 5s, then seconds with a decimal
+up to 20s, then seconds, then minutes and seconds. Tables load in parallel
+unless one `dependsOn` another; a table's time counts from when it actually
+starts, not while it waits.
+
+The first load shows centered over the page; reloads (e.g. after a param
+change) show in the bottom-right corner, listing only the reloaded tables,
+so the page stays usable. The overlay hides one second after loading
+finishes; after a failure it stays up, with the error, until dismissed with
+×. Attributes: `hide-delay` (milliseconds, default 1000) and `initial-only`
+(skip reloads). It belongs to the enclosing `<mosaic-context>`, or the
+page's only one. With `mount()`, append
+`MosaicContrib.progressOverlay(result.context, { hideDelay, reloads })`
+to the page instead.
+
+The overlay reads `DashboardContext.progress`, a Map from table name to
+`{ name, type, dependsOn, status, start, end, bytes, error }` with status
+`queued`, `loading`, `done`, `error` or `cancelled`; the context dispatches a
+`progress` event (detail: the entry) on each change, for custom displays.
+Times are `performance.now()` values. Styled by `.mosaic-progress`
+(`[data-mode="initial" | "reload"]`, `[data-failed]`), `-panel`, `-header`,
+and `.mosaic-progress-row[data-status]`.
+
 ### JavaScript API
 
 `new DashboardContext({ api, baseURL, credentials })` is the non-DOM core:

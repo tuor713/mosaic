@@ -137,4 +137,59 @@
     color: var(--mosaic-on-accent);
   }
   .mosaic-slicer-check { display: none; }
+
+  .mosaic-progress {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--mosaic-surface) 55%, transparent);
+  }
+  .mosaic-progress[data-mode="reload"] {
+    inset: auto 1rem 1rem auto;
+    background: none;
+  }
+  .mosaic-progress[hidden] { display: none; }
+  .mosaic-progress-panel {
+    min-width: 24rem;
+    max-width: min(90vw, 48rem);
+    max-height: 70vh;
+    overflow: auto;
+    padding: 0.6rem 0.9rem 0.7rem;
+    border: 1px solid var(--mosaic-border);
+    border-radius: var(--mosaic-radius);
+    background: var(--mosaic-surface);
+    color: var(--mosaic-text);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.15);
+    font: 0.8125rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .mosaic-progress-header {
+    display: flex;
+    gap: 1em;
+    align-items: baseline;
+    margin-bottom: 0.4em;
+    font-weight: 600;
+  }
+  .mosaic-progress-title { flex: 1; }
+  .mosaic-progress-elapsed { color: var(--mosaic-muted); font-variant-numeric: tabular-nums; }
+  .mosaic-progress-close {
+    border: none;
+    background: none;
+    color: var(--mosaic-muted);
+    font: inherit;
+    cursor: pointer;
+  }
+  .mosaic-progress-close:hover { color: var(--mosaic-text); }
+  .mosaic-progress-list { border-collapse: collapse; width: 100%; }
+  .mosaic-progress-list td { padding: 0.05em 0.5em; white-space: nowrap; }
+  .mosaic-progress-list td:first-child { padding-left: 0; width: 1.2em; }
+  .mosaic-progress-list td:last-child { padding-right: 0; }
+  .mosaic-progress-type, .mosaic-progress-detail { color: var(--mosaic-muted); }
+  .mosaic-progress-detail { width: 100%; max-width: 24rem; overflow: hidden; text-overflow: ellipsis; }
+  .mosaic-progress-time { text-align: right; font-variant-numeric: tabular-nums; }
+  .mosaic-progress-row[data-status="loading"] .mosaic-progress-icon { color: var(--mosaic-accent); }
+  .mosaic-progress-row[data-status="done"] .mosaic-progress-icon { color: light-dark(#2e7d32, #66bb6a); }
+  .mosaic-progress-row[data-status="error"] :is(.mosaic-progress-icon, .mosaic-progress-detail) { color: light-dark(#c62828, #ef5350); }
+  .mosaic-progress-row[data-status="queued"] { color: var(--mosaic-muted); }
 }

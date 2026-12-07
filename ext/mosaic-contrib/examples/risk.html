@@ -33,11 +33,12 @@ vconcat:
   </script>
   <script type="module">
     import * as MosaicContrib from '../src/index.js';
-    const { mount } = MosaicContrib;
+    const { mount, progressOverlay } = MosaicContrib;
     const spec = document.getElementById('spec').textContent;
     const credentials = () => ({ user: 'admin', password: '' });
     const t0 = performance.now();
     const result = await mount(document.getElementById('dashboard'), spec, { credentials });
+    document.body.append(progressOverlay(result.context));
     result.loaded.then(() => console.log(`data loaded in ${Math.round(performance.now() - t0)} ms`));
     window.dashboard = result;
   </script>
