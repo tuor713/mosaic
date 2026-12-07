@@ -44,9 +44,9 @@
 
     <h2>Year (COB-style param)</h2>
     <div class="row">
-      <mosaic-view><script type="text/yaml">{ input: menu, label: Year, options: [2012, 2013, 2014, 2015], as: $year }</script></mosaic-view>
-      <mosaic-view id="days"><script type="text/yaml">{ card: Days, from: weather, value: { count: } }</script></mosaic-view>
-      <mosaic-view id="hottest"><script type="text/yaml">{ card: Hottest, from: weather, value: { max: temp_max }, format: { maximumFractionDigits: 1 } }</script></mosaic-view>
+      <mosaic-view spec="{ input: menu, label: Year, options: [2012, 2013, 2014, 2015], as: $year }"></mosaic-view>
+      <mosaic-view id="days" spec="{ card: Days, from: weather, value: { count: } }"></mosaic-view>
+      <mosaic-view id="hottest" spec="{ card: Hottest, from: weather, value: { max: temp_max }, format: { maximumFractionDigits: 1 } }"></mosaic-view>
       <span id="status"></span>
     </div>
     <div class="row">
@@ -83,7 +83,7 @@
       </script>
     </mosaic-view>
     <div class="row">
-      <mosaic-view id="detail-days"><script type="text/yaml">{ card: Days in range, from: detail, value: { count: } }</script></mosaic-view>
+      <mosaic-view id="detail-days" spec="{ card: Days in range, from: detail, value: { count: } }"></mosaic-view>
       <mosaic-view id="detail">
         <script type="text/yaml">
           plot:

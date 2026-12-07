@@ -20,18 +20,24 @@ function whenParsed(callback) {
 }
 
 /**
- * Read an element's spec from its `src` attribute or an inline script child.
+ * Read an element's spec from its `spec` attribute (YAML or JSON text), its
+ * `src` attribute, or an inline script child.
  * @param {Element} element
  * @returns {Promise<object | null>}
  */
 async function readSpec(element) {
+  const text = element.getAttribute('spec');
   const src = element.getAttribute('src');
+  const script = element.querySelector(SPEC_SCRIPT);
+  if ([text, src, script].filter(x => x != null).length > 1) {
+    throw new Error('Give a spec by one of the spec attribute, the src attribute, or an inline script.');
+  }
+  if (text != null) return parseSpecText(text);
   if (src) {
     const res = await fetch(new URL(src, document.baseURI));
     if (!res.ok) throw new Error(`Failed to load spec ${src}: HTTP status ${res.status}`);
     return parseSpecText(await res.text());
   }
-  const script = element.querySelector(SPEC_SCRIPT);
   return script ? parseSpecText(script.textContent) : null;
 }
 
