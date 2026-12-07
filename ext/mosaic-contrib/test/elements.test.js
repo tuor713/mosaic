@@ -57,21 +57,26 @@ describe('custom elements', () => {
         <section><mosaic-view><script type="text/yaml">{ input: slider, min: 0, max: 10, step: 1, as: $x }</script></mosaic-view></section>
       </mosaic-context>
       <aside><mosaic-view><script type="application/json">{"input": "slider", "min": 0, "max": 10, "step": 1, "as": "$x"}</script></mosaic-view></aside>
+      <mosaic-view id="attr" spec="{ input: slider, min: 0, max: 10, step: 1, as: $x, label: 'a < b &amp; c' }"></mosaic-view>
+      <mosaic-view id="both" spec="{ input: slider }"><script type="text/yaml">{ input: slider }</script></mosaic-view>
       <mosaic-view id="broken"><script type="text/yaml">{ data: { t: [] }, input: slider }</script></mosaic-view>`;
 
     const host = document.querySelector('mosaic-context');
     const errors = [];
     document.addEventListener('mosaic-error', e => errors.push(e.target.id));
-    const views = [...document.querySelectorAll('mosaic-view:not(#broken)')];
+    const views = [...document.querySelectorAll('mosaic-view:not(#broken, #both)')];
     await host.ready;
     await Promise.all(views.map(v => v.ready));
     await document.getElementById('broken').ready.catch(() => {});
+    await document.getElementById('both').ready.catch(() => {});
 
     const inputs = views.map(v => v.querySelector('input[type=range]'));
-    expect(inputs.map(i => i.value)).toEqual(['2', '2']);
+    expect(inputs.map(i => i.value)).toEqual(['2', '2', '2']);
     host.params.get('x').update(7);
-    expect(inputs.map(i => i.value)).toEqual(['7', '7']);
-    expect(errors).toEqual(['broken']);
+    expect(inputs.map(i => i.value)).toEqual(['7', '7', '7']);
+    expect(document.querySelector('#attr label').innerText).toBe('a < b & c');
+    expect(errors.sort()).toEqual(['both', 'broken']);
+    expect(document.querySelector('#both .mosaic-error').textContent).toContain('one of the spec attribute');
     expect(document.querySelector('#broken .mosaic-error').textContent).toContain('Define data');
   });
 });

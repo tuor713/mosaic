@@ -27,13 +27,13 @@
   </mosaic-context>
 
   <div class="row">
-    <mosaic-view id="card-count"><script type="text/yaml">{ card: Flights, from: flights, value: { count: }, filterBy: $brush }</script></mosaic-view>
-    <mosaic-view id="card-delay"><script type="text/yaml">{ card: Avg delay, from: flights, value: { avg: delay }, format: { maximumFractionDigits: 1 }, filterBy: $brush }</script></mosaic-view>
+    <mosaic-view id="card-count" spec="{ card: Flights, from: flights, value: { count: }, filterBy: $brush }"></mosaic-view>
+    <mosaic-view id="card-delay" spec="{ card: Avg delay, from: flights, value: { avg: delay }, format: { maximumFractionDigits: 1 }, filterBy: $brush }"></mosaic-view>
     <mosaic-view id="card-days"><script type="text/yaml">{ card: Days, from: weather, value: "count(DISTINCT date)", filterBy: $pick }</script></mosaic-view>
   </div>
 
   <div class="row">
-    <mosaic-view id="slicer-weather"><script type="text/yaml">{ slicer: weather, from: weather, as: $pick, multiple: true, label: Weather }</script></mosaic-view>
+    <mosaic-view id="slicer-weather" spec="{ slicer: weather, from: weather, as: $pick, multiple: true, label: Weather }"></mosaic-view>
     <mosaic-view id="slicer-segment">
       <script type="text/yaml">
         slicer: Conditions
@@ -46,8 +46,8 @@
   </div>
 
   <div class="row">
-    <mosaic-view id="filters-brush"><script type="text/yaml">{ filters: $brush, label: Flight filters }</script></mosaic-view>
-    <mosaic-view id="filters-pick"><script type="text/yaml">{ filters: $pick, label: Weather filter }</script></mosaic-view>
+    <mosaic-view id="filters-brush" spec="{ filters: $brush, label: Flight filters }"></mosaic-view>
+    <mosaic-view id="filters-pick" spec="{ filters: $pick, label: Weather filter }"></mosaic-view>
   </div>
 
   <div class="row">

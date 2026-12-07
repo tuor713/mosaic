@@ -83,7 +83,11 @@ name, so a brush in one view filters the others.
 ```
 
 - Specs are inline `<script type="text/yaml">` or `application/json` children,
-  or fetched from a `src` URL (HTTP only).
+  or fetched from a `src` URL (HTTP only). Short specs can go in a `spec`
+  attribute instead: `<mosaic-view spec="{ card: Days, from: weather }">`.
+  Use double quotes around the attribute and single quotes inside, and write
+  `&` as `&amp;`; the script form needs no escaping, so prefer it for SQL.
+  An element takes exactly one of the three.
 - A view uses its enclosing context, or the page's only `<mosaic-context>`.
   One dashboard per page.
 - Views may define new params and `plotDefaults` (merged over the context's);
