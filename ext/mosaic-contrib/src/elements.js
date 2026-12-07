@@ -1,3 +1,4 @@
+import { ProgressOverlay } from './components/progress.js';
 import { DashboardContext, parseSpecText } from './context.js';
 
 // lets the module load outside browsers, e.g. in Node tests
@@ -175,13 +176,40 @@ export class MosaicViewElement extends Base {
 }
 
 /**
+ * `<mosaic-progress>` shows an overlay listing the data loads of the
+ * enclosing `<mosaic-context>`, or of the page's only one. Attributes:
+ * `hide-delay` (milliseconds to stay visible after loading, default 1000)
+ * and `initial-only` (do not show reloads).
+ */
+export class MosaicProgressElement extends Base {
+  connectedCallback() {
+    if (this.overlay || this._started) return;
+    this._started = true;
+    whenParsed(() => this.start());
+  }
+
+  async start() {
+    const host = this.closest('mosaic-context') ?? document.querySelector('mosaic-context');
+    if (!host) return showError(this, new Error('<mosaic-progress> requires a <mosaic-context> on the page.'));
+    await customElements.whenDefined('mosaic-context');
+    const hideDelay = this.getAttribute('hide-delay');
+    this.overlay = new ProgressOverlay(host.context, {
+      hideDelay: hideDelay == null ? undefined : Number(hideDelay),
+      reloads: !this.hasAttribute('initial-only')
+    });
+    this.replaceChildren(this.overlay.element);
+  }
+}
+
+/**
  * Register the custom elements, unless already registered.
  */
 export function defineElements() {
   if (!globalThis.customElements) return;
   for (const [name, type] of [
     ['mosaic-context', MosaicContextElement],
-    ['mosaic-view', MosaicViewElement]
+    ['mosaic-view', MosaicViewElement],
+    ['mosaic-progress', MosaicProgressElement]
   ]) {
     if (!customElements.get(name)) customElements.define(name, type);
   }

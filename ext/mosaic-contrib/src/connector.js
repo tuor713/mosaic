@@ -19,7 +19,7 @@ const jobPattern = new RegExp(`SELECT (\\d+) AS "${JOB}"`);
  * (see `jobQuery`), so that the query manager schedules them with the tables
  * they write and the tables they depend on.
  */
-export class ContribConnector {
+export class ContribConnector extends EventTarget {
   /**
    * @param {object} [options]
    * @param {DuckDBWASMConnector} [options.db] The DuckDB connector to wrap.
@@ -27,6 +27,7 @@ export class ContribConnector {
    * @param {CredentialsProvider} [options.credentials] Credentials callback.
    */
   constructor({ db = new DuckDBWASMConnector(), sources = {}, credentials } = {}) {
+    super();
     this.db = db;
     /** @type {Map<number, Job>} */
     this.jobs = new Map;
@@ -72,14 +73,31 @@ export class ContribConnector {
     return id;
   }
 
+  /**
+   * Run a query. Exec requests dispatch `execstart` and `execend` events
+   * (detail: `{ sql }`, plus `error` on failure) as they actually run, after
+   * the query manager has released them.
+   */
   async query(request, options = {}) {
-    const match = request.type === 'exec' && jobPattern.exec(request.sql);
-    if (match) {
-      const job = this.jobs.get(Number(match[1]));
-      if (!job) throw new Error(`Unknown load job: ${match[1]}`);
-      return job(this, options);
+    if (request.type !== 'exec') return this.db.query(request, options);
+    const { sql } = request;
+    this.dispatchEvent(new CustomEvent('execstart', { detail: { sql } }));
+    try {
+      const match = jobPattern.exec(sql);
+      let result;
+      if (match) {
+        const job = this.jobs.get(Number(match[1]));
+        if (!job) throw new Error(`Unknown load job: ${match[1]}`);
+        result = await job(this, options);
+      } else {
+        result = await this.db.query(request, options);
+      }
+      this.dispatchEvent(new CustomEvent('execend', { detail: { sql } }));
+      return result;
+    } catch (error) {
+      this.dispatchEvent(new CustomEvent('execend', { detail: { sql, error } }));
+      throw error;
     }
-    return this.db.query(request, options);
   }
 
   /**
@@ -102,11 +120,13 @@ export class ContribConnector {
   }
 
   /**
-   * Create or replace a DuckDB table from Arrow IPC stream bytes.
+   * Create or replace a DuckDB table from Arrow IPC stream bytes. Dispatches
+   * an `insert` event (detail: `{ table, bytes }`) with the byte count.
    * @param {string} name The table name.
    * @param {Uint8Array} bytes Arrow IPC stream bytes.
    */
   async insertArrow(name, bytes) {
+    this.dispatchEvent(new CustomEvent('insert', { detail: { table: name, bytes: bytes.length } }));
     const con = await this.db.getConnection();
     await con.query(`DROP TABLE IF EXISTS ${asTableRef(name)}`);
     await con.insertArrowFromIPCStream(withEndOfStream(bytes), { name, create: true });
