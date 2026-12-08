@@ -4,12 +4,22 @@
   <meta charset="utf-8">
   <title>mosaic-contrib (dev)</title>
   <link rel="stylesheet" href="../src/styles.css">
-
+  <style>
+    #login form { display: grid; gap: 0.5em; }
+  </style>
 </head>
 <body>
   <h1>mosaic-contrib (dev)</h1>
   <p>Data comes from the mock Arrow API: <code>uv run --no-project --with duckdb --with pyarrow examples/mock-arrow-api.py</code></p>
   <div id="dashboard"></div>
+  <dialog id="login">
+    <form method="dialog">
+      <strong>Log in to <span class="source"></span></strong>
+      <label>User <input name="user" value="admin" autocomplete="username"></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password"></label>
+      <button value="ok">Log in</button>
+    </form>
+  </dialog>
   <script type="text/yaml" id="spec">
 meta:
   title: mosaic-contrib example
@@ -35,7 +45,17 @@ vconcat:
     import * as MosaicContrib from '../src/index.js';
     const { mount, progressOverlay } = MosaicContrib;
     const spec = document.getElementById('spec').textContent;
-    const credentials = () => ({ user: 'admin', password: '' });
+    const login = document.getElementById('login');
+    const credentials = (source) => new Promise((resolve, reject) => {
+      login.querySelector('.source').textContent = source;
+      login.addEventListener('close', () => {
+        const { user, password } = login.querySelector('form').elements;
+        if (login.returnValue === 'ok') resolve({ user: user.value, password: password.value });
+        else reject(new Error('Login cancelled'));
+      }, { once: true });
+      login.returnValue = '';
+      login.showModal();
+    });
     const t0 = performance.now();
     const result = await mount(document.getElementById('dashboard'), spec, { credentials });
     document.body.append(progressOverlay(result.context));

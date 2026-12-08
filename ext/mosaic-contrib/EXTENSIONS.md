@@ -115,10 +115,15 @@ Events: `mosaic-view-ready`, `mosaic-error`. All events bubble.
 An optional overlay listing data loads, one line per table, like package
 manager downloads: a spinner while loading, the table's data type, the
 downloaded size or what it is waiting for (`waiting for positions`), and the
-time taken. Times show in milliseconds up to 5s, then seconds with a decimal
-up to 20s, then seconds, then minutes and seconds. Tables load in parallel
+time taken. Times show in milliseconds up to 1s, then seconds with two
+decimals up to 5s and one decimal up to 20s, then whole seconds, then
+minutes and seconds. Tables load in parallel
 unless one `dependsOn` another; a table's time counts from when it actually
 starts, not while it waits.
+
+The overlay stays hidden while a source waits for its `credentials` callback,
+so it does not cover a login dialog, and shows once the login completes; the
+login time is not counted. A rejected login shows as failed loads.
 
 The first load shows centered over the page; reloads (e.g. after a param
 change) show in the bottom-right corner, listing only the reloaded tables,
@@ -131,9 +136,13 @@ page's only one. With `mount()`, append
 to the page instead.
 
 The overlay reads `DashboardContext.progress`, a Map from table name to
-`{ name, type, dependsOn, status, start, end, bytes, error }` with status
-`queued`, `loading`, `done`, `error` or `cancelled`; the context dispatches a
-`progress` event (detail: the entry) on each change, for custom displays.
+`{ name, type, source, dependsOn, status, start, end, bytes, error }` with
+status `queued`, `auth` (waiting for the source's credentials), `loading`,
+`done`, `error` or `cancelled`; the context dispatches a `progress` event
+(detail: the entry) on each change, for custom displays. While credentials
+are requested, `context.authPending` holds the source names and the context
+dispatches `auth` events (detail: `{ source, pending, error }`); the
+connector's underlying events are `credentialsstart` and `credentialsend`.
 Times are `performance.now()` values. Styled by `.mosaic-progress`
 (`[data-mode="initial" | "reload"]`, `[data-failed]`), `-panel`, `-header`,
 and `.mosaic-progress-row[data-status]`.

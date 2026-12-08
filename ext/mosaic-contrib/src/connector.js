@@ -112,11 +112,32 @@ export class ContribConnector extends EventTarget {
     if (!source) throw new Error(`Unknown data source: ${name}`);
     let creds = this._credentials.get(name);
     if (!creds) {
-      creds = Promise.resolve(this._provider?.(name, source) ?? {});
+      creds = this.requestCredentials(name, source);
       this._credentials.set(name, creds);
       creds.catch(() => this._credentials.delete(name));
     }
     return fetchSource(source, request, await creds, signal);
+  }
+
+  /**
+   * Ask the credentials provider for a source's credentials. Dispatches
+   * `credentialsstart` and `credentialsend` events (detail: `{ source,
+   * error? }`), so that progress displays can make way for a login dialog.
+   * @param {string} name The source name.
+   * @param {object} source The source config.
+   * @returns {Promise<Credentials>}
+   */
+  async requestCredentials(name, source) {
+    if (!this._provider) return {};
+    this.dispatchEvent(new CustomEvent('credentialsstart', { detail: { source: name } }));
+    try {
+      const creds = await this._provider(name, source) ?? {};
+      this.dispatchEvent(new CustomEvent('credentialsend', { detail: { source: name } }));
+      return creds;
+    } catch (error) {
+      this.dispatchEvent(new CustomEvent('credentialsend', { detail: { source: name, error } }));
+      throw error;
+    }
   }
 
   /**

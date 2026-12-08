@@ -29,9 +29,9 @@ function stubFetch() {
   };
 }
 
-function dashboard(spec) {
+function dashboard(spec, options) {
   const coordinator = new Coordinator(new ContribConnector({ db: new FakeDB() }), { logger: null });
-  return new DashboardContext({ api: createAPIContext({ coordinator }) }).load({
+  return new DashboardContext({ api: createAPIContext({ coordinator }), ...options }).load({
     config: { sources: { trino: { url: 'http://trino/' } } },
     ...spec
   });
@@ -46,9 +46,9 @@ afterEach(() => {
 });
 
 describe('formatDuration', () => {
-  it('switches units at 5s, 20s and a minute', () => {
-    expect([0, 412.7, 4999.9, 5000, 12345, 19999, 20000, 59999, 60000, 125000].map(formatDuration)).toEqual([
-      '0ms', '412ms', '4999ms', '5.0s', '12.3s', '19.9s', '20s', '59s', '1m 00s', '2m 05s'
+  it('switches units at 1s, 5s, 20s and a minute', () => {
+    expect([0, 412.7, 999.9, 1000, 4485, 4999.9, 5000, 12345, 19999, 20000, 59999, 60000, 125000].map(formatDuration)).toEqual([
+      '0ms', '412ms', '999ms', '1.00s', '4.48s', '4.99s', '5.0s', '12.3s', '19.9s', '20s', '59s', '1m 00s', '2m 05s'
     ]);
   });
 });
@@ -94,6 +94,47 @@ describe('load progress', () => {
     await vi.waitFor(() => expect(statuses(ctx).t).toBe('done'));
     expect(seen).not.toContain('cancelled');
     expect(seen.at(-1)).toBe('done');
+  });
+});
+
+describe('login phase', () => {
+  const twoTables = { a: { type: 'trino', query: 'SELECT a' }, b: { type: 'trino', query: 'SELECT b' } };
+
+  it('waits for credentials without counting the wait as load time', async () => {
+    const release = stubFetch();
+    const login = Promise.withResolvers();
+    const credentials = vi.fn(() => login.promise);
+    const ctx = dashboard({ data: twoTables }, { credentials });
+    const overlay = new ProgressOverlay(ctx, { hideDelay: 0 });
+    await vi.waitFor(() => expect(statuses(ctx)).toEqual({ a: 'auth', b: 'auth' }));
+    expect(ctx.progress.get('a').source).toBe('trino');
+    expect([...ctx.authPending]).toEqual(['trino']);
+    expect(overlay.element.hidden).toBe(true);
+    expect(rows(overlay.element)).toEqual(['a | trino | waiting for login (trino)', 'b | trino | waiting for login (trino)']);
+
+    const loggedIn = performance.now();
+    login.resolve({ user: 'u' });
+    await vi.waitFor(() => expect(statuses(ctx)).toEqual({ a: 'loading', b: 'loading' }));
+    expect(ctx.progress.get('a').start).toBeGreaterThanOrEqual(loggedIn);
+    expect(overlay.element.hidden).toBe(false);
+    await release('SELECT a');
+    await release('SELECT b');
+    await ctx.loaded;
+    expect(credentials).toHaveBeenCalledTimes(1);
+    overlay.destroy();
+  });
+
+  it('reports a failed login as load errors', async () => {
+    stubFetch();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const credentials = () => Promise.reject(new Error('login cancelled'));
+    const ctx = dashboard({ data: twoTables }, { credentials });
+    const { element } = new ProgressOverlay(ctx, { hideDelay: 0 });
+    await vi.waitFor(() => expect(statuses(ctx)).toEqual({ a: 'error', b: 'error' }));
+    expect(ctx.progress.get('a').error.message).toBe('login cancelled');
+    expect(ctx.authPending.size).toBe(0);
+    expect(element.hidden).toBe(false);
+    expect(element.querySelector('.mosaic-progress-title').textContent).toBe('2 of 2 failed');
   });
 });
 
