@@ -5,7 +5,7 @@ import { parse as parseYAML } from 'yaml';
 import { components } from './components/index.js';
 import { checkStylesheet } from './components/styles.js';
 import { ContribConnector } from './connector.js';
-import { dataFormats, orderData } from './data.js';
+import { dataFormats, JobDataNode, orderData } from './data.js';
 
 const CONTEXT_KEYS = ['meta', 'config', 'data', 'params', 'plotDefaults'];
 const RELOAD_DELAY = 50;
@@ -17,9 +17,12 @@ const now = () => performance.now();
  * @typedef {object} LoadProgress The load state of a data definition.
  * @property {string} name The table name.
  * @property {string} type The data type, such as trino or parquet.
+ * @property {string} [source] The backend source the table is fetched from.
  * @property {string[]} dependsOn
- * @property {'queued' | 'loading' | 'done' | 'error' | 'cancelled'} status
- * @property {number} [start] When loading started (`performance.now()`).
+ * @property {'queued' | 'auth' | 'loading' | 'done' | 'error' | 'cancelled'} status
+ *  `auth` while waiting for the source's credentials, such as a login.
+ * @property {number} [start] When loading started (`performance.now()`),
+ *  after any wait for credentials.
  * @property {number} [end] When loading finished.
  * @property {number} [bytes] Bytes downloaded from a backend or file.
  * @property {Error} [error]
@@ -99,9 +102,23 @@ export class DashboardContext extends EventTarget {
     this.progress = new Map;
     this._runs = new Map;
     this._sqlNames = new Map;
+    /** @type {Set<string>} Sources waiting for credentials. */
+    this.authPending = new Set;
     this.connector.addEventListener('execstart', ({ detail }) => {
       const name = this._sqlNames.get(detail.sql);
-      if (name) this.setProgress(name, { status: 'loading', start: now(), end: undefined, bytes: undefined, error: undefined });
+      if (!name) return;
+      const status = this.authPending.has(this.progress.get(name).source) ? 'auth' : 'loading';
+      this.setProgress(name, { status, start: now(), end: undefined, bytes: undefined, error: undefined });
+    });
+    this.connector.addEventListener('credentialsstart', ({ detail: { source } }) => {
+      this.authPending.add(source);
+      this.updateSource(source, 'loading', { status: 'auth' });
+      this.dispatchEvent(new CustomEvent('auth', { detail: { source, pending: true } }));
+    });
+    this.connector.addEventListener('credentialsend', ({ detail: { source, error } }) => {
+      this.authPending.delete(source);
+      if (!error) this.updateSource(source, 'auth', { status: 'loading', start: now() });
+      this.dispatchEvent(new CustomEvent('auth', { detail: { source, pending: false, error } }));
     });
     this.connector.addEventListener('insert', ({ detail }) => {
       if (this.progress.get(detail.table)?.status === 'loading') this.setProgress(detail.table, { bytes: detail.bytes });
@@ -143,7 +160,8 @@ export class DashboardContext extends EventTarget {
     }
     for (const { name, node, query } of datasets) {
       this._sqlNames.set(String(query), name);
-      this.progress.set(name, { name, type: node.format, dependsOn: node.dependsOn ?? [], status: 'queued' });
+      const source = node instanceof JobDataNode ? node.spec.source : undefined;
+      this.progress.set(name, { name, type: node.format, source, dependsOn: node.dependsOn ?? [], status: 'queued' });
     }
     const execs = [
       ...extensions(ast).map(name => this.exec(loadExtension(name))),
@@ -243,7 +261,8 @@ export class DashboardContext extends EventTarget {
    */
   track(name, exec) {
     this._runs.set(name, (this._runs.get(name) ?? 0) + 1);
-    if (this.progress.get(name)?.status !== 'loading') this.setProgress(name, { status: 'queued' });
+    const status = this.progress.get(name)?.status;
+    if (status !== 'loading' && status !== 'auth') this.setProgress(name, { status: 'queued' });
     const settle = (error) => {
       const runs = this._runs.get(name) - 1;
       this._runs.set(name, runs);
@@ -257,6 +276,12 @@ export class DashboardContext extends EventTarget {
     };
     exec.then(() => settle(), settle);
     return exec;
+  }
+
+  updateSource(source, status, update) {
+    for (const entry of this.progress.values()) {
+      if (entry.source === source && entry.status === status) this.setProgress(entry.name, update);
+    }
   }
 
   /**

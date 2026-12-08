@@ -1,17 +1,20 @@
 import { checkStylesheet } from './styles.js';
 
 const SPINNER = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
-const ICONS = { queued: '·', done: '✓', error: '✗', cancelled: '–' };
+const ICONS = { queued: '·', auth: '…', done: '✓', error: '✗', cancelled: '–' };
+const PENDING = ['queued', 'auth', 'loading'];
 const TICK = 100;
 
 /**
- * Format a duration: milliseconds below 5s, seconds with one decimal below
- * 20s, whole seconds below a minute, then minutes and seconds.
+ * Format a duration: milliseconds below 1s, seconds with two decimals below
+ * 5s and one decimal below 20s, whole seconds below a minute, then minutes
+ * and seconds. Digits are truncated, so a running time never shows ahead.
  * @param {number} ms
  * @returns {string}
  */
 export function formatDuration(ms) {
-  if (ms < 5000) return `${Math.max(0, Math.floor(ms))}ms`;
+  if (ms < 1000) return `${Math.max(0, Math.floor(ms))}ms`;
+  if (ms < 5000) return `${(Math.floor(ms / 10) / 100).toFixed(2)}s`;
   if (ms < 20000) return `${(Math.floor(ms / 100) / 10).toFixed(1)}s`;
   const s = Math.floor(ms / 1000);
   if (s < 60) return `${s}s`;
@@ -36,7 +39,8 @@ export function formatBytes(bytes) {
  * An overlay listing the data loads of a dashboard, one line per table with
  * its status and time, like package manager downloads. The first load shows
  * centered over the page; later reloads show in a corner. It hides once
- * loading finishes, unless a load failed.
+ * loading finishes, unless a load failed, and while a source waits for
+ * credentials, so that it does not cover a login dialog.
  */
 export class ProgressOverlay {
   /**
@@ -82,9 +86,11 @@ export class ProgressOverlay {
     this.element.append(panel);
 
     this.onProgress = ({ detail }) => this.track(detail.name);
+    this.onAuth = () => this.sync();
     context.addEventListener('progress', this.onProgress);
+    context.addEventListener('auth', this.onAuth);
     const entries = [...context.progress.values()];
-    if (entries.some(e => e.status === 'queued' || e.status === 'loading')) {
+    if (entries.some(e => PENDING.includes(e.status))) {
       this.begin();
       entries.forEach(entry => this.addRow(entry));
       this.sync();
@@ -99,12 +105,20 @@ export class ProgressOverlay {
   }
 
   get active() {
-    return this.entries.some(e => e.status === 'queued' || e.status === 'loading');
+    return this.entries.some(e => PENDING.includes(e.status));
+  }
+
+  get started() {
+    const starts = this.entries
+      .filter(e => e.start !== undefined && e.status !== 'queued' && e.status !== 'auth')
+      .map(e => e.start);
+    return starts.length ? Math.min(...starts) : undefined;
   }
 
   /** Stop listening to the context. */
   destroy() {
     this.context.removeEventListener('progress', this.onProgress);
+    this.context.removeEventListener('auth', this.onAuth);
     this.stop();
     clearTimeout(this.hideTimer);
   }
@@ -118,7 +132,6 @@ export class ProgressOverlay {
   }
 
   addRow(entry) {
-    if (!this.rows.size) this.started = performance.now();
     const row = this.table.insertRow();
     row.className = 'mosaic-progress-row';
     for (const part of ['icon', 'name', 'type', 'detail', 'time']) {
@@ -132,7 +145,7 @@ export class ProgressOverlay {
   track(name) {
     const entry = this.context.progress.get(name);
     if (!entry) return;
-    const starting = entry.status === 'queued' || entry.status === 'loading';
+    const starting = PENDING.includes(entry.status);
     if (starting && this.finished !== undefined) this.begin();
     if (!this.rows.has(name)) {
       if (!starting) return;
@@ -141,10 +154,19 @@ export class ProgressOverlay {
     this.sync();
   }
 
+  get wanted() {
+    return !this.dismissed && (this.element.dataset.mode === 'initial' || this.reloads);
+  }
+
   sync() {
     if (this.active) {
       clearTimeout(this.hideTimer);
-      if (!this.dismissed && (this.mode === 'initial' || this.reloads)) this.show();
+      if (this.context.authPending.size) {
+        this.element.hidden = true;
+        this.stop();
+      } else if (this.wanted) {
+        this.show();
+      }
     } else if (this.finished === undefined && this.rows.size) {
       this.finish();
     }
@@ -157,6 +179,8 @@ export class ProgressOverlay {
     this.mode = 'reload';
     if (!this.entries.some(e => e.status === 'error')) {
       this.hideTimer = setTimeout(() => this.hide(), this.hideDelay);
+    } else if (this.wanted) {
+      this.element.hidden = false;
     }
   }
 
@@ -185,7 +209,8 @@ export class ProgressOverlay {
     this.title.textContent = this.finished === undefined
       ? `${verb} data · ${done}/${entries.length}`
       : failed ? `${failed} of ${entries.length} failed` : `Loaded ${entries.length} of ${entries.length}`;
-    this.elapsed.textContent = formatDuration((this.finished ?? time) - this.started);
+    const started = this.started;
+    this.elapsed.textContent = started === undefined ? '' : formatDuration((this.finished ?? time) - started);
     this.element.toggleAttribute('data-failed', failed > 0);
 
     for (const entry of entries) {
@@ -195,7 +220,7 @@ export class ProgressOverlay {
       icon.textContent = entry.status === 'loading' ? SPINNER[this.frame % SPINNER.length] : ICONS[entry.status];
       detail.textContent = this.detail(entry);
       detail.title = entry.error?.message ?? '';
-      duration.textContent = entry.start === undefined || entry.status === 'queued' ? ''
+      duration.textContent = entry.start === undefined || entry.status === 'queued' || entry.status === 'auth' ? ''
         : formatDuration((entry.status === 'loading' ? time : entry.end ?? time) - entry.start);
     }
   }
@@ -203,6 +228,7 @@ export class ProgressOverlay {
   detail(entry) {
     if (entry.status === 'error') return entry.error?.message ?? 'failed';
     if (entry.status === 'cancelled') return 'cancelled';
+    if (entry.status === 'auth') return `waiting for login (${entry.source})`;
     if (entry.status === 'queued') {
       const waiting = entry.dependsOn.filter(dep => this.context.progress.get(dep)?.status !== 'done');
       return waiting.length ? `waiting for ${waiting.join(', ')}` : 'queued';
