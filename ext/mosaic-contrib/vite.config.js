@@ -32,7 +32,9 @@ function emitStylesheet() {
   return {
     name: 'emit-stylesheet',
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'mosaic-contrib.css', source: readFileSync('src/styles.css', 'utf8') });
+      const source = readFileSync('src/styles.css', 'utf8')
+        .replace(/@import "\.\/(.+?)";\n/g, (_, file) => readFileSync(`src/${file}`, 'utf8'));
+      this.emitFile({ type: 'asset', fileName: 'mosaic-contrib.css', source });
     }
   };
 }

@@ -6,10 +6,14 @@
   <link rel="stylesheet" href="../src/styles.css">
   <style>
     #login form { display: grid; gap: 0.5em; }
+    header { display: flex; align-items: center; justify-content: space-between; }
   </style>
 </head>
 <body>
-  <h1>mosaic-contrib (dev)</h1>
+  <header>
+    <h1>mosaic-contrib (dev)</h1>
+    <mosaic-theme-switcher compact></mosaic-theme-switcher>
+  </header>
   <p>Data comes from the mock Arrow API: <code>uv run --no-project --with duckdb --with pyarrow examples/mock-arrow-api.py</code></p>
   <div id="dashboard"></div>
   <dialog id="login">
