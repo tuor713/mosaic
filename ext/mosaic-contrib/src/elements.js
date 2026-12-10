@@ -1,4 +1,5 @@
 import { ProgressOverlay } from './components/progress.js';
+import { themeSwitcher } from './components/theme-switcher.js';
 import { DashboardContext, parseSpecText } from './context.js';
 
 // lets the module load outside browsers, e.g. in Node tests
@@ -202,6 +203,25 @@ export class MosaicProgressElement extends Base {
 }
 
 /**
+ * `<mosaic-theme-switcher>` is a theme menu button for a page header; see
+ * `themeSwitcher`. Attributes: `themes` (comma-separated names, default all),
+ * `value` (theme if none is remembered, default Pro), `compact` (swatch
+ * only) and `label`.
+ */
+export class MosaicThemeSwitcherElement extends Base {
+  connectedCallback() {
+    if (this.firstElementChild) return;
+    const themes = this.getAttribute('themes')?.split(',').map(t => t.trim()).filter(Boolean);
+    this.replaceChildren(themeSwitcher({
+      themes,
+      value: this.getAttribute('value') ?? undefined,
+      compact: this.hasAttribute('compact'),
+      label: this.getAttribute('label') ?? undefined
+    }));
+  }
+}
+
+/**
  * Register the custom elements, unless already registered.
  */
 export function defineElements() {
@@ -209,7 +229,8 @@ export function defineElements() {
   for (const [name, type] of [
     ['mosaic-context', MosaicContextElement],
     ['mosaic-view', MosaicViewElement],
-    ['mosaic-progress', MosaicProgressElement]
+    ['mosaic-progress', MosaicProgressElement],
+    ['mosaic-theme-switcher', MosaicThemeSwitcherElement]
   ]) {
     if (!customElements.get(name)) customElements.define(name, type);
   }

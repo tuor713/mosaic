@@ -9,9 +9,15 @@
     body { font-family: system-ui, sans-serif; margin: 1rem; }
     .row { display: flex; gap: 1rem; align-items: flex-start; margin-bottom: 1rem; }
     .grow { flex: 1; min-width: 0; }
+    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+    header h1 { margin: 0; font-size: 1.25rem; }
   </style>
 </head>
 <body>
+  <header>
+    <h1>Components</h1>
+    <mosaic-theme-switcher></mosaic-theme-switcher>
+  </header>
   <mosaic-progress></mosaic-progress>
   <mosaic-context id="dashboard">
     <script type="text/yaml">

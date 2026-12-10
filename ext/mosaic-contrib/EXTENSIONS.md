@@ -26,6 +26,7 @@ cd mosaic-contrib
 pnpm build                        # dist/mosaic-contrib.{mjs,iife.js,css}
 pnpm test
 pnpm dev                          # serves examples/index.html from source
+pnpm themes                       # regenerate the Perspective theme palettes
 ```
 
 `examples/index.html` runs from source; the other examples load the built
@@ -461,13 +462,51 @@ To theme, override the variables:
 | `--mosaic-radius` | Card corners |
 
 Colors follow the page's `color-scheme`: set `:root { color-scheme: light dark; }`
-for dark mode with the OS setting.
+for dark mode with the OS setting. Unlayered variable overrides on `:root`
+also win over the [themes](#themes).
 
 Component markup is part of the API: `.mosaic-card` (`-label`, `-value`),
 `.mosaic-filters` (`-label`, `-empty`, `-clear`) with `.mosaic-filter` chips,
 and `.mosaic-slicer` (`-label`, `-options`, `-option[aria-pressed]`, `-status`,
 with `-options[aria-busy]` while loading). Perspective grids are styled by
-their theme (`viewer: { theme: ... }`) and `--psp-*` variables.
+their theme (`viewer: { theme: ... }`, or the page's theme) and `--psp-*`
+variables.
+
+### Themes
+
+```html
+<header>
+  <h1>Risk</h1>
+  <mosaic-theme-switcher></mosaic-theme-switcher>
+</header>
+```
+
+A menu button for a page header that switches the page between palettes
+matching Perspective's themes (Pro, Pro Light, Pro Dark, Dracula, Nord,
+Solarized, ...). Choosing one restyles the Mosaic components and switches
+every Perspective grid on the page to the Perspective theme of the same name,
+so both look alike. The choice is remembered (in `localStorage`) and applied
+when a switcher is created on a later visit. Attributes: `themes`
+(comma-separated names to offer, default all), `value` (theme when none is
+remembered, default `Pro`, which follows the OS light/dark setting),
+`compact` (show the swatch only) and `label` (accessible name). From
+JavaScript: `MosaicContrib.themeSwitcher({ themes, value, compact, label })`
+returns the element.
+
+The page's theme is the `data-mosaic-theme` attribute of the root element:
+it sets the `--mosaic-*` variables and `color-scheme`, and gives the page the
+theme's background and text color (an unlayered page rule overrides these).
+The attribute also works on any element, to theme a part of the page, though
+only the page's theme switches grids. `MosaicContrib.setTheme(name)` sets the
+page's theme without a switcher (`null` restores the default styles);
+`getTheme()` reads it; a `mosaic-theme` event (detail: `{ theme }`) on the
+document announces changes. While a page theme is set, it overrides a grid's
+`viewer: { theme }`; users can still change a single grid's theme from its
+own settings menu.
+
+The palettes in `src/perspective-themes.css` are generated from Perspective's
+theme stylesheet by `pnpm themes` (needs Chrome, through Playwright); rerun it
+after upgrading Perspective.
 
 ### Writing components
 

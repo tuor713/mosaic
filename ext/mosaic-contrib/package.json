@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "themes": "node scripts/perspective-themes.mjs"
   },
   "dependencies": {
     "@perspective-dev/client": "5.11.0",

@@ -5,10 +5,14 @@
  *   :root { --mosaic-accent: #b6423d; --mosaic-radius: 4px; }
  *
  * Colors follow the page's color-scheme, so `:root { color-scheme: light dark; }`
- * on the page enables dark mode.
+ * on the page enables dark mode. A data-mosaic-theme attribute applies one of
+ * the Perspective-aligned palettes of perspective-themes.css to an element.
  */
+@import "./perspective-themes.css";
+
 @layer mosaic-contrib {
-  :root {
+  /* zero specificity, so that a theme attribute on the root element wins */
+  :where(:root) {
     --mosaic-contrib: 1;
     --mosaic-accent: #3d6fb6;
     --mosaic-on-accent: #fff;
@@ -19,6 +23,15 @@
     --mosaic-chip: light-dark(#eef2f7, #2a2e35);
     --mosaic-hover: light-dark(#eef1fb, #262b36);
     --mosaic-radius: 8px;
+  }
+  [data-mosaic-theme] {
+    --mosaic-muted: color-mix(in srgb, var(--mosaic-text) 60%, var(--mosaic-surface));
+    --mosaic-chip: color-mix(in srgb, var(--mosaic-text) 8%, var(--mosaic-surface));
+    --mosaic-hover: color-mix(in srgb, var(--mosaic-accent) 15%, var(--mosaic-surface));
+  }
+  :root[data-mosaic-theme] {
+    background-color: var(--mosaic-surface);
+    color: var(--mosaic-text);
   }
 
   /* upstream vgplot inputs, as styled by the Jupyter widget and docs site */
@@ -192,4 +205,63 @@
   .mosaic-progress-row[data-status="done"] .mosaic-progress-icon { color: light-dark(#2e7d32, #66bb6a); }
   .mosaic-progress-row[data-status="error"] :is(.mosaic-progress-icon, .mosaic-progress-detail) { color: light-dark(#c62828, #ef5350); }
   .mosaic-progress-row[data-status="queued"] { color: var(--mosaic-muted); }
+
+  .mosaic-theme {
+    position: relative;
+    display: inline-block;
+    font-size: 0.875em;
+  }
+  .mosaic-theme-button, .mosaic-theme-option {
+    display: inline-flex;
+    gap: 0.5em;
+    align-items: center;
+    font: inherit;
+    color: var(--mosaic-text);
+    cursor: pointer;
+  }
+  .mosaic-theme-button {
+    padding: 0.3em 0.7em;
+    border: 1px solid var(--mosaic-border);
+    border-radius: 999px;
+    background: var(--mosaic-surface);
+  }
+  .mosaic-theme-button:hover { border-color: var(--mosaic-accent); }
+  .mosaic-theme[data-compact] .mosaic-theme-button { padding: 0.35em; }
+  .mosaic-theme[data-compact] .mosaic-theme-button .mosaic-theme-name { display: none; }
+  .mosaic-theme-swatch {
+    flex: none;
+    width: 1em;
+    height: 1em;
+    border: 1px solid var(--mosaic-border);
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--mosaic-surface) 50%, var(--mosaic-accent) 50%);
+  }
+  .mosaic-theme-menu {
+    position: absolute;
+    inset-inline-end: 0;
+    top: calc(100% + 0.3em);
+    z-index: 1001;
+    display: flex;
+    flex-direction: column;
+    min-width: 11em;
+    max-height: 60vh;
+    overflow: auto;
+    padding: 0.3em;
+    border: 1px solid var(--mosaic-border);
+    border-radius: var(--mosaic-radius);
+    background: var(--mosaic-surface);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.15);
+  }
+  .mosaic-theme-menu[hidden] { display: none; }
+  .mosaic-theme-option {
+    padding: 0.3em 0.6em;
+    border: none;
+    border-radius: calc(var(--mosaic-radius) / 2);
+    background: none;
+    text-align: start;
+    white-space: nowrap;
+  }
+  .mosaic-theme-option:is(:hover, :focus-visible) { background: var(--mosaic-hover); outline: none; }
+  .mosaic-theme-option[aria-checked="true"] { font-weight: 600; }
+  .mosaic-theme-option[aria-checked="true"]::after { content: "✓"; margin-inline-start: auto; color: var(--mosaic-accent); }
 }

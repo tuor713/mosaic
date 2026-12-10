@@ -1,6 +1,7 @@
 import { clausePoints, MosaicClient } from '@uwdata/mosaic-core';
 import { asTableRef, count, createTable, Query } from '@uwdata/mosaic-sql';
 import { version } from '@perspective-dev/viewer/package.json';
+import { getTheme } from '../theme.js';
 import { injectStylesheet } from './styles.js';
 
 const CATALOG = 'memory';
@@ -95,6 +96,15 @@ export class PerspectiveClient extends MosaicClient {
     this.filter = null;
     this.restored = Promise.resolve();
     if (as) this.selectRows(as, selectBy);
+    this.onTheme = ({ detail: { theme } }) => {
+      if (theme) this.restored = this.restored.then(() => this.shown && this.viewer.restore({ theme }));
+    };
+    globalThis.document?.addEventListener('mosaic-theme', this.onTheme);
+  }
+
+  destroy() {
+    globalThis.document?.removeEventListener('mosaic-theme', this.onTheme);
+    super.destroy();
   }
 
   // the pre-aggregator would answer with a materialized count, skipping query()
@@ -145,7 +155,7 @@ export class PerspectiveClient extends MosaicClient {
     }
     const { table: _table, ...config } = this.shown
       ? await this.viewer.save()
-      : { plugin: 'Datagrid', ...this.config };
+      : { plugin: 'Datagrid', ...this.config, ...(getTheme() && { theme: getTheme() }) };
     // restore() validates the config against the previous table's columns
     await this.viewer.restore({ table: `${CATALOG}.${table}` });
     if (stale && previous === table) {
