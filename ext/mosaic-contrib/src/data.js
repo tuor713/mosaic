@@ -2,6 +2,7 @@ import { DataNode, OptionsNode, TableDataNode } from '@uwdata/mosaic-spec';
 import { createTable } from '@uwdata/mosaic-sql';
 import { ContribConnector, jobQuery } from './connector.js';
 import { bindParams, paramRefs } from './params.js';
+import { formatInterval, parseRefresh } from './refresh.js';
 import { fetchArrowFile } from './sources.js';
 
 export const TRINO_DATA = 'trino';
@@ -21,27 +22,35 @@ export function dataFormats() {
 }
 
 function parseTrinoData(name, spec, ctx) {
-  const { type, query, source = 'trino', dependsOn, debounce, ...request } = spec;
+  const { type, query, source = 'trino', dependsOn, debounce, refresh, ...request } = spec;
   if (!query) ctx.error('Trino data definition requires a query.', spec);
-  const options = { dependsOn, debounce, params: queryParams(query, ctx) };
+  const options = { dependsOn, debounce, refresh: refreshOption(refresh, ctx), params: queryParams(query, ctx) };
   return new JobDataNode(name, type, { source, query, ...request }, options, trinoJob);
 }
 
 function parseArrowData(name, spec, ctx) {
-  const { type, file, dependsOn } = spec;
+  const { type, file, dependsOn, refresh } = spec;
   if (!file) ctx.error('Arrow data definition requires a file.', spec);
-  return new JobDataNode(name, type, { file }, { dependsOn }, arrowJob);
+  return new JobDataNode(name, type, { file }, { dependsOn, refresh: refreshOption(refresh, ctx) }, arrowJob);
 }
 
 function parseTableData(name, spec, ctx) {
-  const { type, query, dependsOn, debounce, ...options } = spec;
+  const { type, query, dependsOn, debounce, refresh, ...options } = spec;
   const params = queryParams(query, ctx);
-  if (!dependsOn && !params.length) {
+  if (!dependsOn && !params.length && refresh === undefined) {
     const opt = {};
     for (const key in options) opt[key] = ctx.maybeSelection(options[key]);
     return new TableDataNode(name, query, new OptionsNode(opt));
   }
-  return new JobDataNode(name, type, { query, ...options }, { dependsOn, debounce, params }, tableJob);
+  return new JobDataNode(name, type, { query, ...options }, { dependsOn, debounce, refresh: refreshOption(refresh, ctx), params }, tableJob);
+}
+
+function refreshOption(refresh, ctx) {
+  try {
+    return parseRefresh(refresh);
+  } catch (error) {
+    ctx.error(error.message);
+  }
 }
 
 function queryParams(query, ctx) {
@@ -87,14 +96,18 @@ export class JobDataNode extends DataNode {
    * @param {string[]} [options.params] Names of params referenced by the query.
    * @param {number} [options.debounce] Milliseconds to wait for further param
    *  changes before reloading.
+   * @param {number | false} [options.refresh] Milliseconds between periodic
+   *  refreshes, or false to never refresh; by default the dashboard's
+   *  refresh interval applies, unless the table has dependsOn.
    * @param {(name: string, spec: object, ctx: any, bind: (sql: string) => string) => import('./connector.js').Job} makeJob
    */
-  constructor(name, format, spec, { dependsOn, params = [], debounce } = {}, makeJob) {
+  constructor(name, format, spec, { dependsOn, params = [], debounce, refresh } = {}, makeJob) {
     super(name, format);
     this.spec = spec;
     this.dependsOn = dependsOn ? [dependsOn].flat() : [];
     this.params = params;
     this.debounce = debounce;
+    this.refresh = refresh;
     this.makeJob = makeJob;
   }
 
@@ -127,7 +140,8 @@ export class JobDataNode extends DataNode {
       changed: () => lastBound !== undefined && lastBound !== bound(),
       params: [...params.values()].filter(Boolean),
       dependsOn: this.dependsOn,
-      debounce: this.debounce
+      debounce: this.debounce,
+      refresh: this.refresh
     });
     return query;
   }
@@ -137,12 +151,13 @@ export class JobDataNode extends DataNode {
   }
 
   toJSON() {
-    const { format, spec, dependsOn, debounce } = this;
+    const { format, spec, dependsOn, debounce, refresh } = this;
     return {
       type: format,
       ...spec,
       ...(dependsOn.length ? { dependsOn } : {}),
-      ...(debounce != null ? { debounce } : {})
+      ...(debounce != null ? { debounce } : {}),
+      ...(refresh !== undefined ? { refresh: refresh && formatInterval(refresh) } : {})
     };
   }
 }

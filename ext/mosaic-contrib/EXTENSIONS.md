@@ -127,7 +127,8 @@ so it does not cover a login dialog, and shows once the login completes; the
 login time is not counted. A rejected login shows as failed loads.
 
 The first load shows centered over the page; reloads (e.g. after a param
-change) show in the bottom-right corner, listing only the reloaded tables,
+change, and periodic refreshes if `config.refresh.progress` is set) show in
+the bottom-right corner, listing only the reloaded tables,
 so the page stays usable. The overlay hides one second after loading
 finishes; after a failure it stays up, with the error, until dismissed with
 ×. Attributes: `hide-delay` (milliseconds, default 1000) and `initial-only`
@@ -136,16 +137,24 @@ page's only one. With `mount()`, append
 `MosaicContrib.progressOverlay(result.context, { hideDelay, reloads })`
 to the page instead.
 
+To inspect times afterwards, add `<mosaic-progress-button>` to the page
+header (or `MosaicContrib.progressButton(result.context)`). It reopens the
+overlay with the last batch of loads, the initial load, a reload or a
+refresh, even one that was not shown, and keeps it open until closed with ×,
+Escape, a click outside the panel or the button again. The overlay
+must be on the page; the button does nothing without it.
+
 The overlay reads `DashboardContext.progress`, a Map from table name to
-`{ name, type, source, dependsOn, status, start, end, bytes, error }` with
+`{ name, type, source, dependsOn, status, reason, start, end, bytes, error }` with
 status `queued`, `auth` (waiting for the source's credentials), `loading`,
-`done`, `error` or `cancelled`; the context dispatches a `progress` event
+`done`, `error` or `cancelled`, and reason `load`, `reload` or `refresh`;
+the context dispatches a `progress` event
 (detail: the entry) on each change, for custom displays. While credentials
 are requested, `context.authPending` holds the source names and the context
 dispatches `auth` events (detail: `{ source, pending, error }`); the
 connector's underlying events are `credentialsstart` and `credentialsend`.
 Times are `performance.now()` values. Styled by `.mosaic-progress`
-(`[data-mode="initial" | "reload"]`, `[data-failed]`), `-panel`, `-header`,
+(`[data-mode="initial" | "reload" | "inspect"]`, `[data-failed]`), `-panel`, `-header`,
 and `.mosaic-progress-row[data-status]`.
 
 ### JavaScript API
@@ -293,7 +302,67 @@ Reload behavior:
 emits `mosaic-reloading` and `mosaic-reloaded` (detail: `{ tables }`), or
 `mosaic-error` with the error, in which case the old data stays.
 `context.reload(...tables)` (or the element's `reload()`) reloads on demand;
-without arguments it reloads every reloadable table.
+without arguments it reloads every reloadable table. Event details also carry
+a `reason`: `reload`, or `refresh` for periodic refreshes.
+
+## Periodic refresh
+
+```yaml
+config:
+  refresh:
+    interval: 5m        # starting interval; default off
+    intervals: [1m, 5m, 15m, 1h]   # choices offered; default 1m 2m 5m 10m 15m 30m 1h 2h 4h 24h
+    progress: false     # show the loading overlay during refreshes; default false
+data:
+  positions: { type: trino, query: ..., refresh: 1m }      # own rate
+  reference: { type: trino, query: ..., refresh: false }   # never refreshed
+  risk: { type: trino, query: ... }                        # the dashboard interval
+  summary: { type: table, dependsOn: [positions, risk], query: ... }   # after its sources
+```
+
+```html
+<header>
+  <h1>Risk</h1>
+  <mosaic-refresh></mosaic-refresh>
+</header>
+```
+
+Dashboards reload their data periodically, as `reload()` does. Intervals are
+a number with `s`, `m`, `h` or `d`, or `off`. Each `trino`, `arrow` or
+`table` definition without `dependsOn` follows the dashboard interval, unless
+it sets its own `refresh` rate (or `false`, or `never`, to keep its first
+load). Tables with `dependsOn` reload after the tables they depend on; a
+plain `table` reading another table needs `dependsOn` to follow it.
+
+- Each table's next refresh is timed from the end of its previous load,
+  including reloads after param changes. Tables due within a tenth of their
+  rate (at most a second) of each other refresh together.
+- A due refresh waits until running reloads finish, and refreshes never
+  overlap. A param change during a refresh supersedes that table's refresh,
+  as it would an older reload.
+- Off pauses all refreshes, including tables with their own rate.
+- Refreshes pause while the page is hidden (another tab, a minimized
+  window); overdue tables refresh once it is visible again.
+- A failed refresh keeps the old data, and the next one retries. The refresh
+  control shows the failure.
+
+`<mosaic-refresh>` (or `MosaicContrib.refreshControl(context, { label })`,
+e.g. with `mount()`) is a control for a page header: a button that refreshes
+every table except those with `refresh: false` now, and a menu of intervals.
+It spins while a refresh runs; after a failure it shows a warning and the
+error, also in its tooltip, which otherwise tells when data was last
+refreshed. It belongs to the enclosing `<mosaic-context>`, or the page's only
+one.
+
+The user's choice is remembered for the page (in `localStorage`) and shown
+in the page URL as `?refresh=5m`, so the URL can be shared. The URL takes
+precedence over the remembered choice, which takes precedence over
+`config.refresh.interval`.
+
+From JavaScript, `context.refresher` (also on `<mosaic-context>`) has
+`interval` (milliseconds, or null when off), `setInterval(ms)`,
+`refreshNow()`, `lastRefresh` and `error`, and emits `change`,
+`refreshstart` and `refreshend` (detail: `{ tables, error }`).
 
 ## UI components
 

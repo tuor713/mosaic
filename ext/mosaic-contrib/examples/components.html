@@ -11,12 +11,17 @@
     .grow { flex: 1; min-width: 0; }
     header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
     header h1 { margin: 0; font-size: 1.25rem; }
+    header nav { display: flex; gap: 0.75rem; align-items: center; }
   </style>
 </head>
 <body>
   <header>
     <h1>Components</h1>
-    <mosaic-theme-switcher></mosaic-theme-switcher>
+    <nav>
+      <mosaic-progress-button></mosaic-progress-button>
+      <mosaic-refresh></mosaic-refresh>
+      <mosaic-theme-switcher></mosaic-theme-switcher>
+    </nav>
   </header>
   <mosaic-progress></mosaic-progress>
   <mosaic-context id="dashboard">
@@ -24,9 +29,10 @@
       config:
         sources:
           trino: { type: arrow-api, url: "http://localhost:8888/trino" }
+        refresh: { interval: 5m }
       data:
         flights: { type: trino, query: "SELECT delay, distance, time FROM 'flights-200k.parquet'" }
-        weather: { type: trino, query: "SELECT * FROM 'seattle-weather.parquet'" }
+        weather: { type: trino, query: "SELECT * FROM 'seattle-weather.parquet'", refresh: 1h }
       params:
         brush: { select: crossfilter }
         pick: { select: intersect }

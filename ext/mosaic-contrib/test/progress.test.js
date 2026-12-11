@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Coordinator } from '@uwdata/mosaic-core';
 import { createAPIContext } from '@uwdata/vgplot';
-import { ContribConnector, DashboardContext, formatBytes, formatDuration, ProgressOverlay } from '../src/index.js';
+import { ContribConnector, DashboardContext, formatBytes, formatDuration, progressButton, ProgressOverlay } from '../src/index.js';
 
 class FakeDB {
   async query() {}
@@ -201,6 +201,67 @@ describe('progress overlay', () => {
     await vi.waitFor(() => expect(statuses(ctx).t).toBe('loading'));
     expect(overlay.element.hidden).toBe(true);
     await release('SELECT 2');
+    overlay.destroy();
+  });
+
+  it('reopens the last batch of loads, even an unshown refresh, until closed', async () => {
+    const release = stubFetch();
+    const ctx = dashboard({
+      data: { a: { type: 'trino', query: 'SELECT a' }, b: { type: 'trino', query: 'SELECT b', refresh: false } }
+    });
+    const overlay = new ProgressOverlay(ctx, { hideDelay: 0 });
+    const { element } = overlay;
+    const button = progressButton(ctx);
+    document.body.append(element, button);
+    await release('SELECT a');
+    await release('SELECT b');
+    await ctx.loaded;
+    await vi.waitFor(() => expect(element.hidden).toBe(true));
+
+    button.click();
+    expect(element.hidden).toBe(false);
+    expect(element.dataset.mode).toBe('inspect');
+    expect(rows(element)).toEqual(['a | trino | 2.5 kB', 'b | trino | 2.5 kB']);
+    expect(element.querySelector('.mosaic-progress-elapsed').textContent).toMatch(/^\d+ms$/);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(element.hidden).toBe(false);
+    element.querySelector('.mosaic-progress-panel').dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(element.hidden).toBe(false);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(element.hidden).toBe(true);
+
+    const refreshed = ctx.refresher.refreshNow();
+    await vi.waitFor(() => expect(statuses(ctx).a).toBe('loading'));
+    expect(element.hidden).toBe(true);
+    await release('SELECT a');
+    await refreshed;
+    button.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    button.click();
+    expect(element.hidden).toBe(false);
+    expect(rows(element)).toEqual(['a | trino | 2.5 kB']);
+    expect(element.querySelector('.mosaic-progress-title').textContent).toBe('Refreshed 1 of 1');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(element.hidden).toBe(true);
+    button.click();
+    button.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    button.click();
+    expect(element.hidden).toBe(true);
+    overlay.destroy();
+    element.remove();
+    button.remove();
+  });
+
+  it('reopens loads that finished before it was created', async () => {
+    const release = stubFetch();
+    const ctx = dashboard({ data: { a: { type: 'trino', query: 'SELECT a' } } });
+    await release('SELECT a');
+    await ctx.loaded;
+    const overlay = new ProgressOverlay(ctx);
+    expect(overlay.element.hidden).toBe(true);
+    overlay.open();
+    expect(overlay.element.hidden).toBe(false);
+    expect(rows(overlay.element)).toEqual(['a | trino | 2.5 kB']);
+    expect(overlay.element.querySelector('.mosaic-progress-title').textContent).toBe('Loaded 1 of 1');
     overlay.destroy();
   });
 });

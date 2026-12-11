@@ -8,8 +8,8 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const options = el => [...el.querySelectorAll('.mosaic-theme-option')];
-const checked = el => options(el).filter(o => o.getAttribute('aria-checked') === 'true').map(o => o.dataset.theme);
+const options = el => [...el.querySelectorAll('.mosaic-menu-item')];
+const checked = el => options(el).filter(o => o.getAttribute('aria-checked') === 'true').map(o => o.dataset.key);
 const key = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
 
 describe('theme', () => {
@@ -49,7 +49,7 @@ describe('theme switcher', () => {
     const el = themeSwitcher({ themes: ['Pro', 'Nord', 'Dracula'], value: 'Nord' });
     document.body.append(el);
     expect(getTheme()).toBe('Nord');
-    expect(options(el).map(o => o.dataset.theme)).toEqual(['Pro', 'Nord', 'Dracula']);
+    expect(options(el).map(o => o.dataset.key)).toEqual(['Pro', 'Nord', 'Dracula']);
     expect(checked(el)).toEqual(['Nord']);
     expect(el.querySelector('.mosaic-theme-name').textContent).toBe('Nord');
     expect(el.querySelector('.mosaic-theme-button .mosaic-theme-swatch').getAttribute('data-mosaic-theme')).toBe('Nord');
@@ -59,16 +59,16 @@ describe('theme switcher', () => {
     const el = themeSwitcher({ themes: ['Pro', 'Nord', 'Dracula'], value: 'Pro' });
     document.body.append(el);
     const button = el.querySelector('.mosaic-theme-button');
-    const menu = el.querySelector('.mosaic-theme-menu');
+    const menu = el.querySelector('.mosaic-menu');
     button.click();
     expect(menu.hidden).toBe(false);
     expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(document.activeElement.dataset.theme).toBe('Pro');
+    expect(document.activeElement.dataset.key).toBe('Pro');
     key(menu, 'ArrowDown');
     key(menu, 'ArrowDown');
-    expect(document.activeElement.dataset.theme).toBe('Dracula');
+    expect(document.activeElement.dataset.key).toBe('Dracula');
     key(menu, 'ArrowDown');
-    expect(document.activeElement.dataset.theme).toBe('Pro');
+    expect(document.activeElement.dataset.key).toBe('Pro');
     key(menu, 'End');
     document.activeElement.click();
     expect(getTheme()).toBe('Dracula');
@@ -95,7 +95,7 @@ describe('theme switcher', () => {
     document.body.innerHTML = '<mosaic-theme-switcher themes="Pro, Ledger" value="Ledger" compact></mosaic-theme-switcher>';
     const el = document.querySelector('.mosaic-theme');
     expect(el.hasAttribute('data-compact')).toBe(true);
-    expect(options(el).map(o => o.dataset.theme)).toEqual(['Pro', 'Ledger']);
+    expect(options(el).map(o => o.dataset.key)).toEqual(['Pro', 'Ledger']);
     expect(getTheme()).toBe('Ledger');
   });
 });
