@@ -6,6 +6,7 @@ import { components } from './components/index.js';
 import { checkStylesheet } from './components/styles.js';
 import { ContribConnector } from './connector.js';
 import { dataFormats, JobDataNode, orderData } from './data.js';
+import { Refresher } from './refresh.js';
 
 const CONTEXT_KEYS = ['meta', 'config', 'data', 'params', 'plotDefaults'];
 const RELOAD_DELAY = 50;
@@ -26,6 +27,8 @@ const now = () => performance.now();
  * @property {number} [end] When loading finished.
  * @property {number} [bytes] Bytes downloaded from a backend or file.
  * @property {Error} [error]
+ * @property {'load' | 'reload' | 'refresh'} [reason] Why the table is (re)loading:
+ *  the initial load, a reload (such as a param change), or a periodic refresh.
  */
 
 /**
@@ -104,6 +107,9 @@ export class DashboardContext extends EventTarget {
     this._sqlNames = new Map;
     /** @type {Set<string>} Sources waiting for credentials. */
     this.authPending = new Set;
+    this._reloads = new Set;
+    /** Periodic refresh of the tables. */
+    this.refresher = new Refresher(this);
     this.connector.addEventListener('execstart', ({ detail }) => {
       const name = this._sqlNames.get(detail.sql);
       if (!name) return;
@@ -139,6 +145,7 @@ export class DashboardContext extends EventTarget {
       this.connector.addSource(name, source);
     }
     Object.assign(this.plotDefaults, shared.plotDefaults);
+    this.refresher.configure(shared.config?.refresh);
 
     const ast = parseSpec(
       { ...shared, data: orderData(shared.data), vspace: 0 },
@@ -166,7 +173,7 @@ export class DashboardContext extends EventTarget {
     const execs = [
       ...extensions(ast).map(name => this.exec(loadExtension(name))),
       ...datasets.map(({ name, query }) => {
-        const exec = this.exec(query, name);
+        const exec = this.exec(query, name, 'load');
         if (loaders.has(name)) exec.finally(() => loaders.get(name).loaded = true).catch(() => {});
         return exec;
       })
@@ -175,6 +182,7 @@ export class DashboardContext extends EventTarget {
     loaded.catch(err => console.error('Mosaic data loading failed:', err));
     this.loaded = Promise.all([this.loaded, loaded]);
     this.loaded.catch(() => {});
+    this.loaded.finally(() => this.refresher.start()).catch(() => {});
     return this;
   }
 
@@ -183,31 +191,58 @@ export class DashboardContext extends EventTarget {
    * all views. Without arguments, reloads every reloadable table: those of
    * trino and arrow definitions, and tables with dependsOn or params.
    *
-   * Events: `reloading` and `reloaded` (detail: `{ tables }`), or `error`.
-   * A reload superseded by a newer one is aborted without either event.
+   * Events: `reloading` and `reloaded` (detail: `{ tables, reason }`), or
+   * `error`. A reload superseded by a newer one is aborted without either
+   * event.
    * @param {...string} tables The table names.
    * @returns {Promise<void>}
    */
   async reload(...tables) {
+    await this.reloadTables(tables);
+  }
+
+  /**
+   * Reload tables, as `reload` does, for a reason.
+   * @param {string[]} tables The table names; all reloadable tables if empty.
+   * @param {object} [options]
+   * @param {'reload' | 'refresh'} [options.reason]
+   * @returns {Promise<{ tables: string[], failed: string[] }>} The reloaded
+   *  tables, including dependents, and those that failed.
+   */
+  reloadTables(tables, { reason = 'reload' } = {}) {
+    const run = this.runReload(tables, reason);
+    this._reloads.add(run);
+    run.finally(() => this._reloads.delete(run)).catch(() => {});
+    return run;
+  }
+
+  /** Wait until no reloads are running. */
+  async idle() {
+    while (this._reloads.size) await Promise.allSettled([...this._reloads]);
+  }
+
+  async runReload(tables, reason) {
     const affected = this.affectedTables(tables.length ? tables : [...this.loaders.keys()]);
-    if (!affected.length) return;
+    const failed = () => affected.filter(name => this.progress.get(name)?.status === 'error');
+    if (!affected.length) return { tables: affected, failed: [] };
     const generation = ++this._generation;
-    const detail = { tables: affected };
+    const detail = { tables: affected, reason };
     this.dispatchEvent(new CustomEvent('reloading', { detail }));
     try {
       for (const name of affected) {
         const loader = this.loaders.get(name);
         if (loader.loaded) loader.abort();
       }
-      await Promise.all(affected.map(name => this.track(name, this.coordinator.exec(this.loaders.get(name).query))));
-      if (generation !== this._generation) return;
+      await Promise.all(affected.map(name => this.run(this.loaders.get(name).query, name, reason)));
+      if (generation !== this._generation) return { tables: affected, failed: [] };
       await this.refresh();
       this.dispatchEvent(new CustomEvent('reloaded', { detail }));
     } catch (error) {
-      if (isAbort(error) || generation !== this._generation) return;
+      if (isAbort(error) || generation !== this._generation) return { tables: affected, failed: failed() };
       console.error('Mosaic data reload failed:', error);
-      this.dispatchEvent(new CustomEvent('error', { detail: { error, tables: affected } }));
+      this.dispatchEvent(new CustomEvent('error', { detail: { error, tables: affected, reason } }));
     }
+    return { tables: affected, failed: failed() };
   }
 
   /**
@@ -246,11 +281,23 @@ export class DashboardContext extends EventTarget {
     return [...this.loaders.keys()].filter(name => affected.has(name));
   }
 
-  exec(query, name) {
-    const exec = this.coordinator.exec(query);
-    return (name ? this.track(name, exec) : exec).catch(error => {
+  exec(query, name, reason) {
+    return (name ? this.run(query, name, reason) : this.coordinator.exec(query)).catch(error => {
       if (!isAbort(error)) throw error;
     });
+  }
+
+  /**
+   * Run a table's load query and track it. The reason is recorded first, as
+   * the connector reports the load starting while the query is submitted.
+   * @param {unknown} query
+   * @param {string} name
+   * @param {LoadProgress['reason']} reason
+   */
+  run(query, name, reason) {
+    const entry = this.progress.get(name);
+    if (entry) entry.reason = reason;
+    return this.track(name, this.coordinator.exec(query), reason);
   }
 
   /**
@@ -258,11 +305,12 @@ export class DashboardContext extends EventTarget {
    * failed or cancelled when *exec* settles, unless a newer load is pending.
    * @param {string} name
    * @param {Promise<unknown>} exec
+   * @param {LoadProgress['reason']} [reason]
    */
-  track(name, exec) {
+  track(name, exec, reason) {
     this._runs.set(name, (this._runs.get(name) ?? 0) + 1);
     const status = this.progress.get(name)?.status;
-    if (status !== 'loading' && status !== 'auth') this.setProgress(name, { status: 'queued' });
+    if (status !== 'loading' && status !== 'auth') this.setProgress(name, { status: 'queued', reason });
     const settle = (error) => {
       const runs = this._runs.get(name) - 1;
       this._runs.set(name, runs);

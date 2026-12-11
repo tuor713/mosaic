@@ -1,4 +1,5 @@
-import { ProgressOverlay } from './components/progress.js';
+import { progressButton, ProgressOverlay } from './components/progress.js';
+import { refreshControl } from './components/refresh-control.js';
 import { themeSwitcher } from './components/theme-switcher.js';
 import { DashboardContext, parseSpecText } from './context.js';
 
@@ -94,6 +95,7 @@ export class MosaicContextElement extends Base {
   get coordinator() { return this.context.coordinator; }
   get connector() { return this.context.connector; }
   get api() { return this.context.api; }
+  get refresher() { return this.context.refresher; }
   get loaded() { return this.ready.then(ctx => ctx.loaded); }
 
   /**
@@ -203,6 +205,30 @@ export class MosaicProgressElement extends Base {
 }
 
 /**
+ * `<mosaic-progress-button>` opens the `<mosaic-progress>` overlay with the
+ * last batch of loads of the enclosing `<mosaic-context>`, or the page's only
+ * one; see `progressButton`. Attribute: `label`.
+ */
+export class MosaicProgressButtonElement extends Base {
+  connectedCallback() {
+    if (this._started) return;
+    this._started = true;
+    whenParsed(() => this.start());
+  }
+
+  async start() {
+    try {
+      const host = this.closest('mosaic-context') ?? document.querySelector('mosaic-context');
+      if (!host) throw new Error('<mosaic-progress-button> requires a <mosaic-context> on the page.');
+      await customElements.whenDefined('mosaic-context');
+      this.replaceChildren(progressButton(host.context, { label: this.getAttribute('label') ?? undefined }));
+    } catch (error) {
+      showError(this, error);
+    }
+  }
+}
+
+/**
  * `<mosaic-theme-switcher>` is a theme menu button for a page header; see
  * `themeSwitcher`. Attributes: `themes` (comma-separated names, default all),
  * `value` (theme if none is remembered, default Pro), `compact` (swatch
@@ -222,6 +248,31 @@ export class MosaicThemeSwitcherElement extends Base {
 }
 
 /**
+ * `<mosaic-refresh>` is a refresh control for a page header, for the
+ * enclosing `<mosaic-context>`, or the page's only one; see
+ * `refreshControl`. Attribute: `label`.
+ */
+export class MosaicRefreshElement extends Base {
+  connectedCallback() {
+    if (this._started) return;
+    this._started = true;
+    whenParsed(() => this.start());
+  }
+
+  async start() {
+    try {
+      const host = this.closest('mosaic-context') ?? document.querySelector('mosaic-context');
+      if (!host) throw new Error('<mosaic-refresh> requires a <mosaic-context> on the page.');
+      await customElements.whenDefined('mosaic-context');
+      const context = await host.ready;
+      this.replaceChildren(refreshControl(context, { label: this.getAttribute('label') ?? undefined }));
+    } catch (error) {
+      showError(this, error);
+    }
+  }
+}
+
+/**
  * Register the custom elements, unless already registered.
  */
 export function defineElements() {
@@ -230,7 +281,9 @@ export function defineElements() {
     ['mosaic-context', MosaicContextElement],
     ['mosaic-view', MosaicViewElement],
     ['mosaic-progress', MosaicProgressElement],
-    ['mosaic-theme-switcher', MosaicThemeSwitcherElement]
+    ['mosaic-progress-button', MosaicProgressButtonElement],
+    ['mosaic-theme-switcher', MosaicThemeSwitcherElement],
+    ['mosaic-refresh', MosaicRefreshElement]
   ]) {
     if (!customElements.get(name)) customElements.define(name, type);
   }
