@@ -268,8 +268,9 @@ export class DashboardContext extends EventTarget {
    */
   async refresh() {
     const mc = this.coordinator;
-    await mc.preaggregator.dropSchema();
-    mc.manager.cache().clear();
+    await mc.exec('DROP SCHEMA IF EXISTS "mosaic" CASCADE');
+    mc.manager.invalidate();
+    mc.preaggregator.reset();
     for (const client of mc.clients) client.initialize();
   }
 
